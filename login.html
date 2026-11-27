@@ -105,6 +105,27 @@
             <p class="text-gray-400 text-sm mb-8">Sign in to your Philippine Cyber Risk Management System</p>
 
             <div id="errorBox" class="hidden mb-4 p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-red-400 text-sm"></div>
+            <div id="resendWrap" class="hidden mb-4">
+                <button type="button" id="resendBtn" class="text-xs text-cyan-400 hover:text-cyan-300 underline">Resend confirmation email</button>
+            </div>
+
+            <!-- Password Recovery Form (shown only when arriving from Reset Password email link) -->
+            <form id="recoveryForm" class="hidden space-y-5 mb-4">
+                <div class="p-3 rounded-lg bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-sm">
+                    Enter your new password below to finish resetting your account.
+                </div>
+                <div>
+                    <label for="newRecoveryPassword" class="block text-sm font-medium text-gray-300 mb-1.5">New Password</label>
+                    <input id="newRecoveryPassword" type="password" placeholder="Min 8 chars, 1 uppercase, 1 number" class="w-full px-3 py-2.5 bg-[#1a2236] border border-[#1e2d40] rounded-lg text-sm text-white placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/50 transition-all" required>
+                </div>
+                <div>
+                    <label for="confirmRecoveryPassword" class="block text-sm font-medium text-gray-300 mb-1.5">Confirm New Password</label>
+                    <input id="confirmRecoveryPassword" type="password" placeholder="••••••••" class="w-full px-3 py-2.5 bg-[#1a2236] border border-[#1e2d40] rounded-lg text-sm text-white placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/50 transition-all" required>
+                </div>
+                <button type="submit" class="w-full py-2.5 rounded-lg bg-gradient-to-r from-cyan-500 to-cyan-600 text-white text-sm font-semibold hover:from-cyan-400 hover:to-cyan-500 transition-all">
+                    Save New Password
+                </button>
+            </form>
 
             <form id="loginForm" class="space-y-5">
                 <div>
@@ -170,12 +191,31 @@
     <script src="assets/js/store.js"></script>
     <script>
         const errorBox = document.getElementById('errorBox');
+        const resendWrap = document.getElementById('resendWrap');
+        const loginForm = document.getElementById('loginForm');
+        const recoveryForm = document.getElementById('recoveryForm');
+        let isRecoveryMode = false;
+
         function showError(msg, isSuccess = false) {
             errorBox.textContent = msg;
             errorBox.className = isSuccess
                 ? 'mb-4 p-3 rounded-lg toast-success text-sm'
                 : 'mb-4 p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-red-400 text-sm';
             errorBox.classList.remove('hidden');
+        }
+
+        function enterRecoveryMode() {
+            isRecoveryMode = true;
+            loginForm.classList.add('hidden');
+            recoveryForm.classList.remove('hidden');
+        }
+
+        if (window.supabaseClient) {
+            window.supabaseClient.auth.onAuthStateChange(event => {
+                if (event === 'PASSWORD_RECOVERY') {
+                    enterRecoveryMode();
+                }
+            });
         }
 
         (async () => {
@@ -186,13 +226,18 @@
                 showError(urlParams.get('error_description') || hashParams.get('error_description'));
             }
 
+            if (hashParams.get('type') === 'recovery') {
+                enterRecoveryMode();
+                return;
+            }
+
             // Exchange PKCE ?code=... if redirected from Supabase email confirmation
             const code = urlParams.get('code');
             if (code && window.supabaseClient) {
                 await window.supabaseClient.auth.exchangeCodeForSession(code);
             }
 
-            if (await CyberRiskStore.isLoggedIn()) {
+            if (!isRecoveryMode && await CyberRiskStore.isLoggedIn()) {
                 window.location.replace('dashboard.html');
                 return;
             }
@@ -202,13 +247,61 @@
             }
         })();
 
-        document.getElementById('forgotBtn').addEventListener('click', () => {
-            showError('Contact your administrator or reset your password in Supabase Auth.');
+        document.getElementById('forgotBtn').addEventListener('click', async () => {
+            const email = document.getElementById('email').value.trim();
+            if (!email) {
+                showError('Please enter your Work Email first, then click "Forgot password?".');
+                return;
+            }
+            const res = await CyberRiskStore.sendPasswordReset(email);
+            if (res.ok) {
+                showError(res.message, true);
+            } else {
+                showError(res.error);
+            }
         });
 
-        document.getElementById('loginForm').addEventListener('submit', async e => {
+        document.getElementById('resendBtn').addEventListener('click', async () => {
+            const email = document.getElementById('email').value.trim();
+            if (!email) {
+                showError('Please enter your Work Email first.');
+                return;
+            }
+            const res = await CyberRiskStore.resendConfirmationEmail(email);
+            if (res.ok) {
+                resendWrap.classList.add('hidden');
+                showError(res.message, true);
+            } else {
+                showError(res.error);
+            }
+        });
+
+        recoveryForm.addEventListener('submit', async e => {
+            e.preventDefault();
+            const pw = document.getElementById('newRecoveryPassword').value;
+            const confirmPw = document.getElementById('confirmRecoveryPassword').value;
+            if (pw !== confirmPw) {
+                showError('Passwords do not match.');
+                return;
+            }
+            if (pw.length < 8 || !/[A-Z]/.test(pw) || !/[0-9]/.test(pw)) {
+                showError('Password must be at least 8 characters with 1 uppercase letter and 1 number.');
+                return;
+            }
+            const res = await CyberRiskStore.updatePasswordFromRecovery(pw);
+            if (res.ok) {
+                recoveryForm.classList.add('hidden');
+                loginForm.classList.remove('hidden');
+                showError('Password updated! You can now sign in with your new password.', true);
+            } else {
+                showError(res.error);
+            }
+        });
+
+        loginForm.addEventListener('submit', async e => {
             e.preventDefault();
             errorBox.classList.add('hidden');
+            resendWrap.classList.add('hidden');
             const email = document.getElementById('email').value.trim();
             const password = document.getElementById('password').value;
             const btn = e.target.querySelector('button[type="submit"]');
@@ -225,6 +318,9 @@
                     window.location.href = 'dashboard.html';
                 } else {
                     showError(res.error);
+                    if ((res.error || '').toLowerCase().includes('not confirmed')) {
+                        resendWrap.classList.remove('hidden');
+                    }
                 }
             } finally {
                 btn.disabled = false;

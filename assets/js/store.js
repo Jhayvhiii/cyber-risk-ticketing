@@ -229,6 +229,38 @@ const CyberRiskStore = (() => {
         window.location.href = getBasePath() + 'login.html';
     }
 
+    async function sendPasswordReset(email) {
+        const redirectBase = window.location.origin && window.location.origin !== 'null'
+            ? window.location.origin
+            : '';
+        const { error } = await db().auth.resetPasswordForEmail(email.trim().toLowerCase(), {
+            redirectTo: redirectBase ? `${redirectBase}/login.html` : undefined
+        });
+        if (error) return { ok: false, error: error.message };
+        return { ok: true, message: 'Password reset link sent! Check your email inbox (or spam folder).' };
+    }
+
+    async function updatePasswordFromRecovery(newPassword) {
+        const { error } = await db().auth.updateUser({ password: newPassword });
+        if (error) return { ok: false, error: error.message };
+        return { ok: true };
+    }
+
+    async function resendConfirmationEmail(email) {
+        const redirectBase = window.location.origin && window.location.origin !== 'null'
+            ? window.location.origin
+            : '';
+        const { error } = await db().auth.resend({
+            type: 'signup',
+            email: email.trim().toLowerCase(),
+            options: {
+                emailRedirectTo: redirectBase ? `${redirectBase}/login.html` : undefined
+            }
+        });
+        if (error) return { ok: false, error: error.message };
+        return { ok: true, message: 'Confirmation email resent! Check your inbox.' };
+    }
+
     // --- Tickets ---
     async function getTickets() {
         const { data, error } = await db()
@@ -560,6 +592,9 @@ const CyberRiskStore = (() => {
         loginUser,
         registerUser,
         logoutUser,
+        sendPasswordReset,
+        updatePasswordFromRecovery,
+        resendConfirmationEmail,
         logActivity,
         getTickets,
         getTicketById,
