@@ -166,6 +166,11 @@ CREATE POLICY "Users can view own profile or admins view all"
     ON public.profiles FOR SELECT
     USING (auth.uid() = id OR public.is_admin());
 
+DROP POLICY IF EXISTS "Users can insert own profile" ON public.profiles;
+CREATE POLICY "Users can insert own profile"
+    ON public.profiles FOR INSERT
+    WITH CHECK (auth.uid() = id AND role = 'USER');
+
 DROP POLICY IF EXISTS "Users can update own profile (no role escalation)" ON public.profiles;
 CREATE POLICY "Users can update own profile (no role escalation)"
     ON public.profiles FOR UPDATE
@@ -264,3 +269,20 @@ DROP POLICY IF EXISTS "Admins can update settings" ON public.settings;
 CREATE POLICY "Admins can update settings"
     ON public.settings FOR UPDATE
     USING (public.is_admin());
+
+-- ============================================================================
+-- BACKFILL: Create missing profiles for any users already in auth.users
+-- ============================================================================
+INSERT INTO public.profiles (id, name, email, role, department, company, region)
+SELECT
+    u.id,
+    COALESCE(u.raw_user_meta_data->>'name', split_part(u.email, '@', 1)),
+    u.email,
+    'USER',
+    COALESCE(u.raw_user_meta_data->>'department', 'BPO / IT Services'),
+    COALESCE(u.raw_user_meta_data->>'company', ''),
+    COALESCE(u.raw_user_meta_data->>'region', '')
+FROM auth.users u
+LEFT JOIN public.profiles p ON p.id = u.id
+WHERE p.id IS NULL
+ON CONFLICT (id) DO NOTHING;

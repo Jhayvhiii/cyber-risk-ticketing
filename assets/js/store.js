@@ -86,7 +86,30 @@ const CyberRiskStore = (() => {
             console.error('Failed to fetch profile:', error.message);
             return null;
         }
-        return profile;
+
+        if (profile) return profile;
+
+        // Auto-create missing profile row if user registered before schema trigger existed
+        const meta = session.user.user_metadata || {};
+        const { data: created, error: insertErr } = await db()
+            .from('profiles')
+            .insert({
+                id: session.user.id,
+                name: meta.name || (session.user.email || 'User').split('@')[0],
+                email: session.user.email,
+                role: 'USER',
+                department: meta.department || 'BPO / IT Services',
+                company: meta.company || '',
+                region: meta.region || ''
+            })
+            .select()
+            .maybeSingle();
+
+        if (insertErr) {
+            console.error('Failed to auto-create profile:', insertErr.message);
+            return null;
+        }
+        return created;
     }
 
     async function requireLogin() {
@@ -160,10 +183,16 @@ const CyberRiskStore = (() => {
     }
 
     async function registerUser({ name, email, password, department, company = '', region = '' }) {
+        const redirectBase = window.location.origin && window.location.origin !== 'null'
+            ? window.location.origin
+            : '';
+        const emailRedirectTo = redirectBase ? `${redirectBase}/login.html?confirmed=1` : undefined;
+
         const { data, error } = await db().auth.signUp({
             email: email.trim().toLowerCase(),
             password,
             options: {
+                emailRedirectTo,
                 data: {
                     name: name.trim(),
                     department,
