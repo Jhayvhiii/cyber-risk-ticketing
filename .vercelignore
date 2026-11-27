@@ -1,0 +1,14 @@
+# Local Node.js dev server (not needed on Vercel static hosting)
+server.js
+package.json
+package-lock.json
+
+# Database SQL scripts (do not expose publicly)
+supabase/
+
+# Local / Git files
+.git/
+.gitignore
+node_modules/
+.env
+.env.local

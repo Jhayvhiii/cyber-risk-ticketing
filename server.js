@@ -47,9 +47,10 @@ const server = http.createServer((req, res) => {
     const safePath = path.normalize(pathname).replace(/^(\.\.[/\\])+/, '');
     let filePath = path.join(ROOT_DIR, safePath);
 
-    // Block access outside ROOT_DIR or to server.js / package.json
-    const rel = path.relative(ROOT_DIR, filePath);
-    if (rel.startsWith('..') || path.isAbsolute(rel) || rel === 'server.js' || rel === 'package.json') {
+    // Block access outside ROOT_DIR or to internal/config/SQL files
+    const rel = path.relative(ROOT_DIR, filePath).replace(/\\/g, '/');
+    const blockedFiles = new Set(['server.js', 'package.json', 'package-lock.json', 'vercel.json', '.vercelignore', '.gitignore']);
+    if (rel.startsWith('..') || path.isAbsolute(rel) || blockedFiles.has(rel) || rel.startsWith('supabase/')) {
         send404(res);
         return;
     }
