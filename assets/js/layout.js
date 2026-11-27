@@ -1,5 +1,5 @@
 /**
- * CyberRisk TMS - Shared Header & Sidebar Layout Renderer (Async for Supabase)
+ * CyberRisk TMS - Responsive Shared Header & Sidebar Layout Renderer
  */
 
 const CyberRiskLayout = (() => {
@@ -11,6 +11,8 @@ const CyberRiskLayout = (() => {
         const isAdmin = user.role === 'ADMIN';
         const settings = await CyberRiskStore.getSettings();
         const initials = (user.name || 'U').substring(0, 2).toUpperCase();
+        const roleLabel = isAdmin ? 'Administrator' : 'User';
+        const rolePillClass = isAdmin ? 'role-pill-admin' : 'role-pill-user';
 
         let showDot = false;
         let notifs = [];
@@ -22,67 +24,79 @@ const CyberRiskLayout = (() => {
             const cutoff = Date.now() - 24 * 3600 * 1000;
             showDot = tickets.some(t => new Date(t.created_at).getTime() >= cutoff);
             notifs = activities;
+        } else {
+            notifs = await CyberRiskStore.getActivities(5);
         }
 
         const notifItemsHtml = notifs.length
             ? notifs.map(n => `
-                <div class="p-3 border-b border-gray-800/50 hover:bg-gray-800/30">
-                    <p class="text-xs text-white">
-                        <span class="font-bold text-cyan-400">${CyberRiskStore.escapeHtml(n.user_name)}</span>
-                        ${CyberRiskStore.escapeHtml(n.action)}
+                <div class="p-3 border-b border-gray-800/60 hover:bg-white/[0.03] transition-colors">
+                    <p class="text-xs text-slate-200 leading-relaxed">
+                        <span class="font-semibold text-cyan-400">${CyberRiskStore.escapeHtml(n.user_name)}</span>
+                        <span class="text-slate-400">·</span> ${CyberRiskStore.escapeHtml(n.action.replace(/_/g, ' '))}
                     </p>
-                    <p class="text-[10px] text-gray-500 mt-1">${CyberRiskStore.formatShortDateTime(n.created_at)}</p>
+                    ${n.details ? `<p class="text-[11px] text-slate-400 mt-0.5 truncate">${CyberRiskStore.escapeHtml(n.details)}</p>` : ''}
+                    <p class="text-[10px] text-slate-500 mt-1">${CyberRiskStore.formatShortDateTime(n.created_at)}</p>
                 </div>
             `).join('')
-            : '<div class="p-4 text-center text-xs text-gray-500">No new notifications</div>';
+            : '<div class="p-5 text-center text-xs text-slate-500">No recent activity yet</div>';
 
         const headerContainer = document.getElementById('app-header');
         if (headerContainer) {
             headerContainer.innerHTML = `
                 <header class="header">
-                    <div class="flex items-center gap-4">
+                    <div class="flex items-center gap-3">
+                        <button id="mobileMenuBtn" type="button" class="lg:hidden p-2 rounded-lg text-slate-400 hover:text-white hover:bg-white/5 transition-colors" aria-label="Toggle Menu">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+                            </svg>
+                        </button>
                         <a href="${base}dashboard.html" class="flex items-center gap-3">
-                            <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-blue-500 to-cyan-400 flex items-center justify-center shadow-lg shadow-blue-500/25">
+                            <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-cyan-400 flex items-center justify-center shadow-lg shadow-cyan-500/20">
                                 <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
                                 </svg>
                             </div>
                             <div>
-                                <span class="text-lg font-bold text-white tracking-tight">${CyberRiskStore.escapeHtml(settings.site_name || 'CyberRisk TMS')}</span>
-                                <p class="text-[10px] text-blue-400 font-medium tracking-wider uppercase">Intelligence Cyber Risk Management</p>
+                                <div class="flex items-center gap-2">
+                                    <span class="text-base sm:text-lg font-bold text-white tracking-tight">${CyberRiskStore.escapeHtml(settings.site_name || 'CyberRisk TMS')}</span>
+                                    <span class="hidden sm:inline-flex text-[10px] font-semibold px-2 py-0.5 rounded-full ${rolePillClass}">${roleLabel}</span>
+                                </div>
+                                <p class="hidden sm:block text-[10px] text-cyan-400/80 font-medium tracking-wider uppercase">Philippine Cyber Risk &amp; Compliance</p>
                             </div>
                         </a>
                     </div>
 
-                    <div class="flex items-center gap-5">
+                    <div class="flex items-center gap-3 sm:gap-4">
                         <div class="relative">
-                            <button id="notifBellBtn" type="button" class="relative text-gray-400 hover:text-white transition-colors">
+                            <button id="notifBellBtn" type="button" class="relative p-2 rounded-lg text-slate-400 hover:text-white hover:bg-white/5 transition-colors" title="Recent Activity">
                                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
                                 </svg>
-                                ${showDot ? '<span class="absolute -top-1 -right-1 w-2 h-2 bg-red-500 rounded-full ring-2 ring-[#1e293b]"></span>' : ''}
+                                ${showDot ? '<span class="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full ring-2 ring-[#0f172a]"></span>' : ''}
                             </button>
 
-                            <div id="notifDropdown" class="hidden absolute right-0 mt-2 w-72 bg-[#111827] border border-[#1e2d40] rounded-xl shadow-2xl z-50 overflow-hidden">
-                                <div class="p-3 border-b border-[#1e2d40]">
+                            <div id="notifDropdown" class="hidden absolute right-0 mt-2 w-80 bg-[#0f172a] border border-slate-700/60 rounded-xl shadow-2xl z-50 overflow-hidden">
+                                <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between">
                                     <h3 class="text-sm font-semibold text-white">Recent Activity</h3>
+                                    <span class="text-[10px] text-slate-400 uppercase tracking-wider">Live</span>
                                 </div>
-                                <div class="max-h-64 overflow-y-auto">${notifItemsHtml}</div>
+                                <div class="max-h-72 overflow-y-auto">${notifItemsHtml}</div>
                                 ${isAdmin ? `
-                                    <div class="p-2 border-t border-[#1e2d40] text-center">
-                                        <a href="${base}admin/audit-logs.html" class="text-xs text-cyan-400 hover:text-cyan-300">View All Logs</a>
+                                    <div class="p-2.5 border-t border-slate-800 text-center bg-slate-900/60">
+                                        <a href="${base}admin/audit-logs.html" class="text-xs font-medium text-cyan-400 hover:text-cyan-300">View All Audit Logs &rarr;</a>
                                     </div>
                                 ` : ''}
                             </div>
                         </div>
 
-                        <a href="${base}profile.html" class="flex items-center gap-3 hover:bg-white/5 p-1 pr-2 rounded-lg transition-colors cursor-pointer" title="View Profile">
-                            <div class="w-9 h-9 rounded-full bg-gradient-to-br from-blue-500 to-purple-500 flex items-center justify-center shadow-lg shadow-blue-500/20">
-                                <span class="text-sm font-bold text-white">${CyberRiskStore.escapeHtml(initials)}</span>
+                        <a href="${base}profile.html" class="flex items-center gap-2.5 hover:bg-white/5 py-1.5 px-2 rounded-xl transition-colors border border-transparent hover:border-slate-700/60" title="View Profile">
+                            <div class="w-8 h-8 rounded-full ${isAdmin ? 'bg-gradient-to-br from-purple-500 to-cyan-500' : 'bg-gradient-to-br from-blue-500 to-cyan-400'} flex items-center justify-center shadow-md">
+                                <span class="text-xs font-bold text-white">${CyberRiskStore.escapeHtml(initials)}</span>
                             </div>
                             <div class="hidden sm:block text-left">
-                                <p class="text-sm font-medium text-white leading-tight">${CyberRiskStore.escapeHtml(user.name)}</p>
-                                <p class="text-xs text-blue-400 font-medium capitalize">${CyberRiskStore.escapeHtml(user.role.toLowerCase())}</p>
+                                <p class="text-sm font-semibold text-white leading-tight max-w-[140px] truncate">${CyberRiskStore.escapeHtml(user.name)}</p>
+                                <p class="text-[11px] text-slate-400 leading-tight max-w-[140px] truncate">${CyberRiskStore.escapeHtml(user.department || roleLabel)}</p>
                             </div>
                         </a>
                     </div>
@@ -106,9 +120,10 @@ const CyberRiskLayout = (() => {
         if (sidebarContainer) {
             const cls = key => `sidebar-link ${activeKey === key ? 'active' : ''}`;
             sidebarContainer.innerHTML = `
-                <aside class="sidebar">
+                <div id="sidebarBackdrop" class="hidden sidebar-backdrop lg:hidden"></div>
+                <aside id="mainSidebar" class="sidebar">
                     <nav class="py-4">
-                        <div class="sidebar-section">Main</div>
+                        <div class="sidebar-section">Workspace</div>
                         <a href="${base}dashboard.html" class="${cls('dashboard')}">
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/>
@@ -121,6 +136,13 @@ const CyberRiskLayout = (() => {
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z"/>
                             </svg>
                             <span>${isAdmin ? 'Manage Tickets' : 'My Tickets'}</span>
+                        </a>
+
+                        <a href="${base}profile.html" class="${cls('profile')}">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
+                            </svg>
+                            <span>My Profile</span>
                         </a>
 
                         ${isAdmin ? `
@@ -171,22 +193,39 @@ const CyberRiskLayout = (() => {
                                 <span>Settings</span>
                             </a>
                         ` : ''}
+                    </nav>
 
+                    <div class="pb-4">
                         <div class="sidebar-divider"></div>
-
                         <button id="signOutBtn" type="button" class="w-full sidebar-link text-red-400 hover:text-red-300 hover:bg-red-500/10">
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
                             </svg>
                             <span>Sign Out</span>
                         </button>
-                    </nav>
+                    </div>
                 </aside>
             `;
 
             document.getElementById('signOutBtn').addEventListener('click', () => {
                 CyberRiskStore.logoutUser();
             });
+
+            const mobileBtn = document.getElementById('mobileMenuBtn');
+            const sidebar = document.getElementById('mainSidebar');
+            const backdrop = document.getElementById('sidebarBackdrop');
+
+            if (mobileBtn && sidebar && backdrop) {
+                const closeSidebar = () => {
+                    sidebar.classList.remove('open');
+                    backdrop.classList.add('hidden');
+                };
+                mobileBtn.addEventListener('click', () => {
+                    const isOpen = sidebar.classList.toggle('open');
+                    backdrop.classList.toggle('hidden', !isOpen);
+                });
+                backdrop.addEventListener('click', closeSidebar);
+            }
         }
     }
 

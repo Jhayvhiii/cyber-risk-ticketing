@@ -12,10 +12,15 @@
 <body>
     <div id="app-header"></div>
 
-    <div class="flex">
+    <div class="flex min-h-[calc(100vh-64px)]">
         <div id="app-sidebar"></div>
 
-        <main id="dashboardMain" class="flex-1 p-8 overflow-y-auto animate-fade-in" style="max-height: calc(100vh - 64px);"></main>
+        <main id="dashboardMain" class="flex-1 p-5 sm:p-7 lg:p-8 overflow-y-auto animate-fade-in">
+            <div class="flex flex-col items-center justify-center py-24 gap-3 text-slate-400">
+                <div class="spinner"></div>
+                <p class="text-sm">Loading security overview...</p>
+            </div>
+        </main>
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -32,10 +37,78 @@
             }
         })();
 
+        function metricCardHtml({ label, value, subtitle, valueColor = 'text-white', iconBg, iconSvg }) {
+            return `
+                <div class="metric-card">
+                    <div class="flex items-start justify-between gap-3">
+                        <div>
+                            <span class="metric-label">${label}</span>
+                            <p class="metric-value ${valueColor} mt-2">${value}</p>
+                            <p class="text-xs text-slate-500 mt-1.5">${subtitle}</p>
+                        </div>
+                        <div class="metric-icon ${iconBg}">${iconSvg}</div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function recentTicketsTableHtml(tickets, isAdmin) {
+            const recent = tickets.slice(0, 6);
+            if (!recent.length) {
+                return `
+                    <div class="p-10 text-center">
+                        <p class="text-slate-400 text-sm mb-3">${isAdmin ? 'No security tickets reported yet.' : 'You have not submitted any security reports yet.'}</p>
+                        ${!isAdmin ? '<a href="ticket-management.html?new=1" class="btn-primary">+ Create Your First Ticket</a>' : ''}
+                    </div>
+                `;
+            }
+            return `
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="border-b border-slate-800/80 text-xs uppercase tracking-wider text-slate-500">
+                                <th class="px-5 py-3 text-left">Ticket</th>
+                                ${isAdmin ? '<th class="px-5 py-3 text-left">Reporter</th>' : ''}
+                                <th class="px-5 py-3 text-left">Severity</th>
+                                <th class="px-5 py-3 text-left">Status</th>
+                                <th class="px-5 py-3 text-left">SLA</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${recent.map(t => {
+                                const sla = CyberRiskStore.getSlaStatus(t.created_at, t.status);
+                                return `
+                                    <tr class="border-b border-slate-800/50 hover:bg-white/[0.025] transition-colors">
+                                        <td class="px-5 py-3.5">
+                                            <a href="ticket-details.html?id=${t.id}" class="font-medium text-white hover:text-cyan-400 transition-colors block">
+                                                <span class="font-mono text-xs text-cyan-400 mr-1.5">${CyberRiskStore.padTicketId(t.id)}</span>
+                                                ${CyberRiskStore.escapeHtml(t.title)}
+                                            </a>
+                                            <span class="text-[11px] text-slate-500">${CyberRiskStore.formatDate(t.created_at)} ${t.ph_compliance ? '· ' + CyberRiskStore.escapeHtml(t.ph_compliance) : ''}</span>
+                                        </td>
+                                        ${isAdmin ? `<td class="px-5 py-3.5 text-xs text-slate-400">${CyberRiskStore.escapeHtml(t.creator_name)}</td>` : ''}
+                                        <td class="px-5 py-3.5">
+                                            <span class="inline-flex px-2 py-0.5 rounded text-[11px] font-semibold severity-${CyberRiskStore.escapeHtml(t.severity)} border">${CyberRiskStore.escapeHtml(t.severity)}</span>
+                                        </td>
+                                        <td class="px-5 py-3.5">
+                                            <span class="text-xs font-semibold status-${CyberRiskStore.escapeHtml(t.status)}">${CyberRiskStore.escapeHtml(t.status.replace('_', ' '))}</span>
+                                        </td>
+                                        <td class="px-5 py-3.5">
+                                            <span class="inline-flex px-2 py-0.5 rounded text-xs font-medium ${sla.bg} ${sla.color}">${sla.label}</span>
+                                        </td>
+                                    </tr>
+                                `;
+                            }).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+        }
+
         async function renderDashboard(user) {
             const isAdmin = user.role === 'ADMIN';
             const allTickets = await CyberRiskStore.getTickets();
-            const tickets = isAdmin ? allTickets : allTickets.filter(t => t.created_by === user.id);
+            const tickets = isAdmin ? allTickets : allTickets.filter(t => t.created_by === user.id || t.assigned_to === user.id);
             const main = document.getElementById('dashboardMain');
 
             const isClosed = s => s === 'CLOSED' || s === 'RESOLVED';
@@ -65,127 +138,215 @@
                 const topDepts = deptList.slice(0, 5);
 
                 main.innerHTML = `
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
-                        <div>
-                            <h1 class="text-3xl font-bold text-white tracking-tight">System Security Overview</h1>
-                            <p class="text-sm text-gray-400 mt-1"><span class="text-blue-400">●</span> Monitoring all departments and users</p>
+                    <div class="glass-card p-6 mb-7 bg-gradient-to-r from-slate-900/95 via-slate-900/90 to-cyan-950/30">
+                        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                            <div>
+                                <div class="inline-flex items-center gap-2 text-xs font-medium text-cyan-400 mb-2">
+                                    <span class="w-2 h-2 rounded-full bg-cyan-400 pulse-dot"></span>
+                                    Live Security Operations Center
+                                </div>
+                                <h1 class="text-2xl sm:text-3xl font-bold text-white tracking-tight">System Security Overview</h1>
+                                <p class="text-sm text-slate-400 mt-1">Monitoring all departments, SLA deadlines, and Philippine compliance frameworks</p>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2.5">
+                                <a href="ai-analysis.html" class="btn-outline">AI Analysis</a>
+                                <a href="ticket-management.html" class="btn-primary">Manage Tickets</a>
+                                <button onclick="location.reload()" class="btn-outline" title="Refresh">Refresh</button>
+                            </div>
                         </div>
-                        <button onclick="location.reload()" class="btn-outline">Refresh</button>
                     </div>
 
-                    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5 mb-8">
-                        <div class="metric-card"><span class="metric-label">Global Tickets</span><p class="metric-value text-white mt-2">${total}</p></div>
-                        <div class="metric-card"><span class="metric-label">Open Issues</span><p class="metric-value text-white mt-2">${open}</p></div>
-                        <div class="metric-card"><span class="metric-label">Urgent Threats</span><p class="metric-value text-red-400 mt-2">${urgent}</p></div>
-                        <div class="metric-card"><span class="metric-label">SLA Breaches</span><p class="metric-value text-red-400 mt-2">${fourth}</p></div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5 mb-7">
+                        ${metricCardHtml({
+                            label: 'Global Tickets', value: total, subtitle: 'All reported incidents',
+                            iconBg: 'bg-cyan-500/15 text-cyan-400',
+                            iconSvg: '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z"/></svg>'
+                        })}
+                        ${metricCardHtml({
+                            label: 'Open Issues', value: open, subtitle: 'Awaiting resolution', valueColor: 'text-amber-400',
+                            iconBg: 'bg-amber-500/15 text-amber-400',
+                            iconSvg: '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>'
+                        })}
+                        ${metricCardHtml({
+                            label: 'Urgent Threats', value: urgent, subtitle: 'Immediate action needed', valueColor: 'text-red-400',
+                            iconBg: 'bg-red-500/15 text-red-400',
+                            iconSvg: '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>'
+                        })}
+                        ${metricCardHtml({
+                            label: 'SLA Breaches', value: fourth, subtitle: 'Exceeded SLA window', valueColor: 'text-rose-400',
+                            iconBg: 'bg-rose-500/15 text-rose-400',
+                            iconSvg: '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>'
+                        })}
                     </div>
 
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-                        <div class="glass-card p-5"><h3 class="text-sm font-semibold text-gray-400 mb-4">Global Severity</h3><div class="h-64"><canvas id="sevChart"></canvas></div></div>
-                        <div class="glass-card p-5"><h3 class="text-sm font-semibold text-gray-400 mb-4">Top Departments</h3><div class="h-64"><canvas id="deptChart"></canvas></div></div>
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-7">
+                        <div class="glass-card p-5">
+                            <h3 class="text-sm font-semibold text-slate-300 mb-4">Global Severity Distribution</h3>
+                            <div class="h-64">${total ? '<canvas id="sevChart"></canvas>' : '<div class="h-full flex items-center justify-center text-sm text-slate-500">No ticket data to chart yet</div>'}</div>
+                        </div>
+                        <div class="glass-card p-5">
+                            <h3 class="text-sm font-semibold text-slate-300 mb-4">Top Affected Departments</h3>
+                            <div class="h-64">${topDepts.length ? '<canvas id="deptChart"></canvas>' : '<div class="h-full flex items-center justify-center text-sm text-slate-500">No department data yet</div>'}</div>
+                        </div>
                     </div>
 
-                    <div class="glass-card mt-6">
-                        <div class="p-5 border-b border-[#1e2d40]"><h2 class="text-lg font-semibold text-white">Department Risk Breakdown</h2></div>
-                        <div class="overflow-x-auto">
-                            <table class="w-full text-sm">
-                                <thead>
-                                    <tr class="border-b border-[#1e2d40]">
-                                        <th class="px-5 py-3 text-left text-gray-500">Department</th>
-                                        <th class="px-5 py-3 text-left text-gray-500">Total</th>
-                                        <th class="px-5 py-3 text-left text-gray-500">Open</th>
-                                        <th class="px-5 py-3 text-left text-gray-500">Urgent</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    ${deptList.length ? deptList.map(d => `
-                                        <tr class="border-b border-gray-800/50">
-                                            <td class="px-5 py-3 text-white">${CyberRiskStore.escapeHtml(d.department)}</td>
-                                            <td class="px-5 py-3 text-gray-400">${d.total}</td>
-                                            <td class="px-5 py-3 text-yellow-400">${d.open}</td>
-                                            <td class="px-5 py-3 text-red-400">${d.critical}</td>
+                    <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+                        <div class="xl:col-span-2 glass-card">
+                            <div class="px-5 py-4 border-b border-slate-800/80 flex items-center justify-between">
+                                <h2 class="text-base font-semibold text-white">Recent Security Tickets</h2>
+                                <a href="ticket-management.html" class="text-xs font-medium text-cyan-400 hover:text-cyan-300">View All &rarr;</a>
+                            </div>
+                            ${recentTicketsTableHtml(tickets, true)}
+                        </div>
+
+                        <div class="glass-card">
+                            <div class="px-5 py-4 border-b border-slate-800/80">
+                                <h2 class="text-base font-semibold text-white">Department Risk Breakdown</h2>
+                            </div>
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-sm">
+                                    <thead>
+                                        <tr class="border-b border-slate-800/80 text-xs uppercase tracking-wider text-slate-500">
+                                            <th class="px-4 py-3 text-left">Department</th>
+                                            <th class="px-3 py-3 text-right">Total</th>
+                                            <th class="px-3 py-3 text-right">Open</th>
+                                            <th class="px-4 py-3 text-right">Urgent</th>
                                         </tr>
-                                    `).join('') : '<tr><td colspan="4" class="px-5 py-6 text-center text-gray-500">No tickets yet.</td></tr>'}
-                                </tbody>
-                            </table>
+                                    </thead>
+                                    <tbody>
+                                        ${deptList.length ? deptList.map(d => `
+                                            <tr class="border-b border-slate-800/50 hover:bg-white/[0.025]">
+                                                <td class="px-4 py-3 text-white text-xs font-medium">${CyberRiskStore.escapeHtml(d.department)}</td>
+                                                <td class="px-3 py-3 text-slate-400 text-xs text-right font-mono">${d.total}</td>
+                                                <td class="px-3 py-3 text-amber-400 text-xs text-right font-mono">${d.open}</td>
+                                                <td class="px-4 py-3 text-red-400 text-xs text-right font-mono font-semibold">${d.critical}</td>
+                                            </tr>
+                                        `).join('') : '<tr><td colspan="4" class="px-5 py-8 text-center text-slate-500 text-xs">No tickets yet.</td></tr>'}
+                                    </tbody>
+                                </table>
+                            </div>
                         </div>
                     </div>
                 `;
 
-                new Chart(document.getElementById('sevChart').getContext('2d'), {
-                    type: 'doughnut',
-                    data: {
-                        labels: ['Urgent', 'High', 'Normal', 'Low'],
-                        datasets: [{ data: [sevCounts.URGENT, sevCounts.HIGH, sevCounts.NORMAL, sevCounts.LOW], backgroundColor: ['#ef4444', '#f97316', '#22d3ee', '#4ade80'] }]
-                    },
-                    options: { maintainAspectRatio: false, cutout: '70%', plugins: { legend: { labels: { color: '#94a3b8' } } } }
-                });
-
-                new Chart(document.getElementById('deptChart').getContext('2d'), {
-                    type: 'bar',
-                    data: {
-                        labels: topDepts.map(d => d.department.length > 22 ? d.department.slice(0, 22) + '…' : d.department),
-                        datasets: [{ label: 'Tickets', data: topDepts.map(d => d.total), backgroundColor: 'rgba(34, 211, 238, 0.5)', borderColor: '#22d3ee', borderWidth: 1 }]
-                    },
-                    options: {
-                        maintainAspectRatio: false,
-                        scales: {
-                            x: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(255,255,255,0.05)' } },
-                            y: { beginAtZero: true, ticks: { color: '#94a3b8', stepSize: 1 }, grid: { color: 'rgba(255,255,255,0.05)' } }
+                if (total) {
+                    new Chart(document.getElementById('sevChart').getContext('2d'), {
+                        type: 'doughnut',
+                        data: {
+                            labels: ['Urgent', 'High', 'Normal', 'Low'],
+                            datasets: [{ data: [sevCounts.URGENT, sevCounts.HIGH, sevCounts.NORMAL, sevCounts.LOW], backgroundColor: ['#ef4444', '#f97316', '#22d3ee', '#4ade80'], borderWidth: 0 }]
                         },
-                        plugins: { legend: { labels: { color: '#94a3b8' } } }
-                    }
-                });
+                        options: { maintainAspectRatio: false, cutout: '70%', plugins: { legend: { position: 'bottom', labels: { color: '#94a3b8', padding: 16 } } } }
+                    });
+                }
+                if (topDepts.length) {
+                    new Chart(document.getElementById('deptChart').getContext('2d'), {
+                        type: 'bar',
+                        data: {
+                            labels: topDepts.map(d => d.department.length > 20 ? d.department.slice(0, 20) + '…' : d.department),
+                            datasets: [{ label: 'Tickets', data: topDepts.map(d => d.total), backgroundColor: 'rgba(34, 211, 238, 0.45)', borderColor: '#22d3ee', borderWidth: 1, borderRadius: 6 }]
+                        },
+                        options: {
+                            maintainAspectRatio: false,
+                            scales: {
+                                x: { ticks: { color: '#94a3b8' }, grid: { display: false } },
+                                y: { beginAtZero: true, ticks: { color: '#94a3b8', stepSize: 1 }, grid: { color: 'rgba(148,163,184,0.08)' } }
+                            },
+                            plugins: { legend: { display: false } }
+                        }
+                    });
+                }
             } else {
                 const statusMap = {};
                 tickets.forEach(t => { statusMap[t.status] = (statusMap[t.status] || 0) + 1; });
 
                 main.innerHTML = `
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
-                        <div>
-                            <h1 class="text-3xl font-bold text-white tracking-tight">My Security Overview</h1>
-                            <p class="text-sm text-gray-400 mt-1">Welcome back, <span class="text-white font-medium">${CyberRiskStore.escapeHtml(user.name)}</span></p>
+                    <div class="glass-card p-6 mb-7 bg-gradient-to-r from-slate-900/95 via-slate-900/90 to-blue-950/35">
+                        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                            <div>
+                                <div class="flex flex-wrap items-center gap-2 mb-2">
+                                    <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full role-pill-user">${CyberRiskStore.escapeHtml(user.department || 'Security Reporter')}</span>
+                                    ${user.company ? `<span class="text-xs text-slate-400">· ${CyberRiskStore.escapeHtml(user.company)}</span>` : ''}
+                                </div>
+                                <h1 class="text-2xl sm:text-3xl font-bold text-white tracking-tight">Welcome back, ${CyberRiskStore.escapeHtml(user.name)}</h1>
+                                <p class="text-sm text-slate-400 mt-1">Track your submitted cyber risk reports, compliance tags, and live resolution status</p>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2.5">
+                                <a href="ticket-management.html" class="btn-outline">View All My Tickets</a>
+                                <a href="ticket-management.html?new=1" class="btn-primary">+ New Report</a>
+                            </div>
                         </div>
-                        <a href="ticket-management.html" class="btn-primary">+ New Report</a>
                     </div>
 
-                    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5 mb-8">
-                        <div class="metric-card"><span class="metric-label">My Tickets</span><p class="metric-value text-white mt-2">${total}</p></div>
-                        <div class="metric-card"><span class="metric-label">Open Issues</span><p class="metric-value text-yellow-400 mt-2">${open}</p></div>
-                        <div class="metric-card"><span class="metric-label">Urgent</span><p class="metric-value text-red-400 mt-2">${urgent}</p></div>
-                        <div class="metric-card"><span class="metric-label">Resolved</span><p class="metric-value text-green-400 mt-2">${fourth}</p></div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5 mb-7">
+                        ${metricCardHtml({
+                            label: 'My Tickets', value: total, subtitle: 'Total reports submitted',
+                            iconBg: 'bg-cyan-500/15 text-cyan-400',
+                            iconSvg: '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>'
+                        })}
+                        ${metricCardHtml({
+                            label: 'Open Issues', value: open, subtitle: 'Currently active', valueColor: 'text-amber-400',
+                            iconBg: 'bg-amber-500/15 text-amber-400',
+                            iconSvg: '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>'
+                        })}
+                        ${metricCardHtml({
+                            label: 'Urgent', value: urgent, subtitle: 'High-priority open alerts', valueColor: 'text-red-400',
+                            iconBg: 'bg-red-500/15 text-red-400',
+                            iconSvg: '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>'
+                        })}
+                        ${metricCardHtml({
+                            label: 'Resolved', value: fourth, subtitle: 'Completed & closed', valueColor: 'text-green-400',
+                            iconBg: 'bg-green-500/15 text-green-400',
+                            iconSvg: '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>'
+                        })}
                     </div>
 
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-                        <div class="glass-card p-5"><h3 class="text-sm font-semibold text-gray-400 mb-4">My Severity Distribution</h3><div class="h-64"><canvas id="sevChart"></canvas></div></div>
-                        <div class="glass-card p-5"><h3 class="text-sm font-semibold text-gray-400 mb-4">My Tickets by Status</h3><div class="h-64"><canvas id="statusChart"></canvas></div></div>
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-7">
+                        <div class="glass-card p-5">
+                            <h3 class="text-sm font-semibold text-slate-300 mb-4">My Severity Distribution</h3>
+                            <div class="h-64">${total ? '<canvas id="sevChart"></canvas>' : '<div class="h-full flex items-center justify-center text-sm text-slate-500">Submit a ticket to see severity stats</div>'}</div>
+                        </div>
+                        <div class="glass-card p-5">
+                            <h3 class="text-sm font-semibold text-slate-300 mb-4">My Tickets by Status</h3>
+                            <div class="h-64">${total ? '<canvas id="statusChart"></canvas>' : '<div class="h-full flex items-center justify-center text-sm text-slate-500">Submit a ticket to see status breakdown</div>'}</div>
+                        </div>
+                    </div>
+
+                    <div class="glass-card">
+                        <div class="px-5 py-4 border-b border-slate-800/80 flex items-center justify-between">
+                            <h2 class="text-base font-semibold text-white">My Recent Reports</h2>
+                            <a href="ticket-management.html" class="text-xs font-medium text-cyan-400 hover:text-cyan-300">Open Full List &rarr;</a>
+                        </div>
+                        ${recentTicketsTableHtml(tickets, false)}
                     </div>
                 `;
 
-                new Chart(document.getElementById('sevChart').getContext('2d'), {
-                    type: 'doughnut',
-                    data: {
-                        labels: ['Urgent', 'High', 'Normal', 'Low'],
-                        datasets: [{ data: [sevCounts.URGENT, sevCounts.HIGH, sevCounts.NORMAL, sevCounts.LOW], backgroundColor: ['#ef4444', '#f97316', '#22d3ee', '#4ade80'] }]
-                    },
-                    options: { maintainAspectRatio: false, cutout: '70%', plugins: { legend: { labels: { color: '#94a3b8' } } } }
-                });
-
-                new Chart(document.getElementById('statusChart').getContext('2d'), {
-                    type: 'bar',
-                    data: {
-                        labels: Object.keys(statusMap).map(s => s.replace('_', ' ')),
-                        datasets: [{ label: 'Tickets', data: Object.values(statusMap), backgroundColor: 'rgba(34, 211, 238, 0.5)', borderColor: '#22d3ee', borderWidth: 1 }]
-                    },
-                    options: {
-                        maintainAspectRatio: false,
-                        scales: {
-                            x: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(255,255,255,0.05)' } },
-                            y: { beginAtZero: true, ticks: { color: '#94a3b8', stepSize: 1 }, grid: { color: 'rgba(255,255,255,0.05)' } }
+                if (total) {
+                    new Chart(document.getElementById('sevChart').getContext('2d'), {
+                        type: 'doughnut',
+                        data: {
+                            labels: ['Urgent', 'High', 'Normal', 'Low'],
+                            datasets: [{ data: [sevCounts.URGENT, sevCounts.HIGH, sevCounts.NORMAL, sevCounts.LOW], backgroundColor: ['#ef4444', '#f97316', '#22d3ee', '#4ade80'], borderWidth: 0 }]
                         },
-                        plugins: { legend: { labels: { color: '#94a3b8' } } }
-                    }
-                });
+                        options: { maintainAspectRatio: false, cutout: '70%', plugins: { legend: { position: 'bottom', labels: { color: '#94a3b8', padding: 16 } } } }
+                    });
+
+                    new Chart(document.getElementById('statusChart').getContext('2d'), {
+                        type: 'bar',
+                        data: {
+                            labels: Object.keys(statusMap).map(s => s.replace('_', ' ')),
+                            datasets: [{ label: 'Tickets', data: Object.values(statusMap), backgroundColor: 'rgba(34, 211, 238, 0.45)', borderColor: '#22d3ee', borderWidth: 1, borderRadius: 6 }]
+                        },
+                        options: {
+                            maintainAspectRatio: false,
+                            scales: {
+                                x: { ticks: { color: '#94a3b8' }, grid: { display: false } },
+                                y: { beginAtZero: true, ticks: { color: '#94a3b8', stepSize: 1 }, grid: { color: 'rgba(148,163,184,0.08)' } }
+                            },
+                            plugins: { legend: { display: false } }
+                        }
+                    });
+                }
             }
         }
     </script>
