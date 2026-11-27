@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Audit Logs - CyberRisk TMS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+    <div id="app-header"></div>
+
+    <div class="flex">
+        <div id="app-sidebar"></div>
+
+        <main class="flex-1 p-6 lg:p-8 animate-fade-in">
+            <div class="flex items-center justify-between mb-6">
+                <div>
+                    <h1 class="text-2xl font-bold text-white">Audit Logs</h1>
+                    <p class="text-sm text-gray-500 mt-1">View all system activities and user actions</p>
+                </div>
+                <button type="button" onclick="renderLogs()" class="flex items-center gap-2 px-4 py-2 rounded-lg bg-cyan-500 text-white text-sm font-medium hover:bg-cyan-400 transition-colors">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                    </svg>
+                    Refresh
+                </button>
+            </div>
+
+            <div class="bg-card border border-card rounded-xl overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="border-b border-card">
+                                <th class="px-5 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">User</th>
+                                <th class="px-5 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Action</th>
+                                <th class="px-5 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Details</th>
+                                <th class="px-5 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Ticket</th>
+                                <th class="px-5 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Date/Time</th>
+                            </tr>
+                        </thead>
+                        <tbody id="logsTbody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="../assets/js/store.js"></script>
+    <script src="../assets/js/layout.js"></script>
+    <script src="../assets/js/dashboard.js"></script>
+    <script>
+        const currentUser = CyberRiskStore.requireAdmin();
+
+        function actionBadgeClass(action) {
+            if (action.includes('LOGIN')) return 'bg-green-500/10 text-green-400';
+            if (action.includes('DELETE')) return 'bg-red-500/10 text-red-400';
+            if (action.includes('UPDATE')) return 'bg-yellow-500/10 text-yellow-400';
+            if (action.includes('CREATE')) return 'bg-cyan-500/10 text-cyan-400';
+            return 'bg-gray-500/10 text-gray-400';
+        }
+
+        function renderLogs() {
+            const activities = CyberRiskStore.getActivities(100);
+            const tbody = document.getElementById('logsTbody');
+            if (!activities.length) {
+                tbody.innerHTML = '<tr><td colspan="5" class="px-5 py-8 text-center text-gray-500">No activities found</td></tr>';
+                return;
+            }
+            tbody.innerHTML = activities.map(a => `
+                <tr class="border-b border-gray-800/50 hover:bg-gray-800/30 transition-colors">
+                    <td class="px-5 py-3">
+                        <div class="flex items-center gap-2">
+                            <div class="w-6 h-6 rounded-full bg-cyan-500/20 flex items-center justify-center">
+                                <span class="text-xs font-bold text-cyan-400">${CyberRiskStore.escapeHtml((a.user_name || 'U').charAt(0).toUpperCase())}</span>
+                            </div>
+                            <span class="text-white text-xs">${CyberRiskStore.escapeHtml(a.user_name)}</span>
+                        </div>
+                    </td>
+                    <td class="px-5 py-3">
+                        <span class="inline-flex px-2 py-0.5 rounded text-xs font-medium ${actionBadgeClass(a.action)}">
+                            ${CyberRiskStore.escapeHtml(a.action)}
+                        </span>
+                    </td>
+                    <td class="px-5 py-3 text-gray-400 text-xs">${CyberRiskStore.escapeHtml(a.details)}</td>
+                    <td class="px-5 py-3 text-gray-500 font-mono text-xs">
+                        ${a.ticket_id ? CyberRiskStore.padTicketId(a.ticket_id) : '-'}
+                    </td>
+                    <td class="px-5 py-3 text-gray-500 font-mono text-xs">${CyberRiskStore.formatIsoDateTime(a.created_at)}</td>
+                </tr>
+            `).join('');
+        }
+
+        if (currentUser) {
+            CyberRiskLayout.render('audit');
+            renderLogs();
+        }
+    </script>
+</body>
+</html>

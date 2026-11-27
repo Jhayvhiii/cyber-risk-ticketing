@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Settings - CyberRisk TMS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+    <div id="app-header"></div>
+
+    <div class="flex">
+        <div id="app-sidebar"></div>
+
+        <main class="flex-1 p-6 lg:p-8 animate-fade-in">
+            <div class="flex items-center justify-between mb-6">
+                <div>
+                    <h1 class="text-2xl font-bold text-white">System Settings</h1>
+                    <p class="text-sm text-gray-500 mt-1">Configure your CyberRisk TMS system settings</p>
+                </div>
+                <button type="button" id="resetDemoBtn" class="px-4 py-2 rounded-lg border border-red-500/30 text-red-400 hover:bg-red-500/10 text-sm font-medium transition-colors">
+                    Reset Demo Data
+                </button>
+            </div>
+
+            <div id="alertBox" class="hidden mb-4 p-3 rounded-lg toast-success text-sm"></div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- General Settings -->
+                <div class="bg-card border border-card rounded-xl p-6">
+                    <h2 class="text-lg font-semibold text-white mb-4">General Settings</h2>
+
+                    <form id="generalSettingsForm" class="space-y-4">
+                        <div>
+                            <label for="site_name" class="block text-sm font-medium text-gray-300 mb-1.5">Site Name</label>
+                            <input id="site_name" type="text" class="w-full px-3 py-2 bg-[#1a2236] border border-[#1e2d40] rounded-lg text-sm text-white focus:outline-none focus:ring-2 focus:ring-cyan-500/50 transition-all">
+                        </div>
+
+                        <div>
+                            <label for="site_description" class="block text-sm font-medium text-gray-300 mb-1.5">Site Description</label>
+                            <textarea id="site_description" rows="2" class="w-full px-3 py-2 bg-[#1a2236] border border-[#1e2d40] rounded-lg text-sm text-white focus:outline-none focus:ring-2 focus:ring-cyan-500/50 transition-all"></textarea>
+                        </div>
+
+                        <button type="submit" class="px-4 py-2 rounded-lg bg-cyan-500 text-white text-sm font-medium hover:bg-cyan-400 transition-colors">
+                            Save General Settings
+                        </button>
+                    </form>
+                </div>
+
+                <!-- System Settings -->
+                <div class="bg-card border border-card rounded-xl p-6">
+                    <h2 class="text-lg font-semibold text-white mb-4">System Settings</h2>
+
+                    <form id="systemSettingsForm" class="space-y-4">
+                        <div>
+                            <label for="default_role" class="block text-sm font-medium text-gray-300 mb-1.5">Default User Role</label>
+                            <select id="default_role" class="w-full px-3 py-2 bg-[#1a2236] border border-[#1e2d40] rounded-lg text-sm text-white focus:outline-none focus:ring-2 focus:ring-cyan-500/50 transition-all">
+                                <option value="USER">User</option>
+                                <option value="ADMIN">Admin</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label for="sla_hours" class="block text-sm font-medium text-gray-300 mb-1.5">SLA Response Hours</label>
+                            <input id="sla_hours" type="number" min="1" class="w-full px-3 py-2 bg-[#1a2236] border border-[#1e2d40] rounded-lg text-sm text-white focus:outline-none focus:ring-2 focus:ring-cyan-500/50 transition-all">
+                        </div>
+
+                        <div>
+                            <label for="compliance_framework" class="block text-sm font-medium text-gray-300 mb-1.5">Compliance Framework</label>
+                            <select id="compliance_framework" class="w-full px-3 py-2 bg-[#1a2236] border border-[#1e2d40] rounded-lg text-sm text-white focus:outline-none focus:ring-2 focus:ring-cyan-500/50 transition-all">
+                                <option value="DPA">Data Privacy Act (DPA)</option>
+                                <option value="RA10175">RA 10175 - Cybercrime</option>
+                                <option value="DICT">DICT Framework</option>
+                                <option value="BSP">BSP IT Risk</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="flex items-center gap-3">
+                                <input id="maintenance_mode" type="checkbox" class="w-4 h-4 accent-cyan-500">
+                                <span class="text-sm text-gray-300">Maintenance Mode</span>
+                            </label>
+                            <p class="text-xs text-gray-500 mt-1">When enabled, only admins can access the system</p>
+                        </div>
+
+                        <button type="submit" class="px-4 py-2 rounded-lg bg-cyan-500 text-white text-sm font-medium hover:bg-cyan-400 transition-colors">
+                            Save System Settings
+                        </button>
+                    </form>
+                </div>
+
+                <!-- System Info -->
+                <div class="lg:col-span-2 bg-card border border-card rounded-xl p-6">
+                    <h2 class="text-lg font-semibold text-white mb-4">System Information</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                        <div>
+                            <p class="text-gray-500">Frontend Stack</p>
+                            <p class="text-white font-mono">HTML5 / Tailwind CSS / JavaScript (ES6+)</p>
+                        </div>
+                        <div>
+                            <p class="text-gray-500">Storage Engine</p>
+                            <p class="text-white font-mono">Browser LocalStorage</p>
+                        </div>
+                        <div>
+                            <p class="text-gray-500">Runtime Mode</p>
+                            <p class="text-white font-mono">Client-Side Web App (No Server Required)</p>
+                        </div>
+                        <div>
+                            <p class="text-gray-500">System Status</p>
+                            <p class="text-green-400 font-mono">● Running</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="../assets/js/store.js"></script>
+    <script src="../assets/js/layout.js"></script>
+    <script src="../assets/js/dashboard.js"></script>
+    <script>
+        const currentUser = CyberRiskStore.requireAdmin();
+
+        function showSuccess(msg) {
+            const box = document.getElementById('alertBox');
+            box.textContent = msg;
+            box.classList.remove('hidden');
+        }
+
+        function loadSettings() {
+            const s = CyberRiskStore.getSettings();
+            document.getElementById('site_name').value = s.site_name || 'CyberRisk TMS';
+            document.getElementById('site_description').value = s.site_description || '';
+            document.getElementById('default_role').value = s.default_role || 'USER';
+            document.getElementById('sla_hours').value = s.sla_hours || 72;
+            document.getElementById('compliance_framework').value = s.compliance_framework || 'DPA';
+            document.getElementById('maintenance_mode').checked = s.maintenance_mode === 'on';
+        }
+
+        if (currentUser) {
+            CyberRiskLayout.render('settings');
+            loadSettings();
+
+            document.getElementById('generalSettingsForm').addEventListener('submit', e => {
+                e.preventDefault();
+                CyberRiskStore.updateSettings({
+                    site_name: document.getElementById('site_name').value.trim() || 'CyberRisk TMS',
+                    site_description: document.getElementById('site_description').value.trim()
+                }, currentUser.id);
+                CyberRiskLayout.render('settings');
+                showSuccess('General settings updated successfully!');
+            });
+
+            document.getElementById('systemSettingsForm').addEventListener('submit', e => {
+                e.preventDefault();
+                CyberRiskStore.updateSettings({
+                    default_role: document.getElementById('default_role').value,
+                    sla_hours: Number(document.getElementById('sla_hours').value) || 72,
+                    compliance_framework: document.getElementById('compliance_framework').value,
+                    maintenance_mode: document.getElementById('maintenance_mode').checked ? 'on' : 'off'
+                }, currentUser.id);
+                showSuccess('System settings updated successfully!');
+            });
+
+            document.getElementById('resetDemoBtn').addEventListener('click', () => {
+                if (confirm('Reset all users, tickets, comments, and logs back to the default demo data?')) {
+                    CyberRiskStore.resetDemoData();
+                    loadSettings();
+                    showSuccess('Demo data has been reset to defaults.');
+                }
+            });
+        }
+    </script>
+</body>
+</html>

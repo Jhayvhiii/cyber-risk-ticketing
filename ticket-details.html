@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ticket Details - CyberRisk TMS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+    <div id="app-header"></div>
+
+    <div class="flex">
+        <div id="app-sidebar"></div>
+
+        <main id="detailsMain" class="flex-1 p-6 lg:p-8 animate-fade-in"></main>
+    </div>
+
+    <script src="assets/js/store.js"></script>
+    <script src="assets/js/layout.js"></script>
+    <script src="assets/js/dashboard.js"></script>
+    <script>
+        const currentUser = CyberRiskStore.requireLogin();
+        const params = new URLSearchParams(window.location.search);
+        const ticketId = Number(params.get('id'));
+
+        if (currentUser) {
+            CyberRiskLayout.render('tickets');
+            const isAdmin = currentUser.role === 'ADMIN';
+            const ticket = ticketId ? CyberRiskStore.getTicketById(ticketId) : null;
+
+            if (!ticket || (!isAdmin && ticket.created_by !== currentUser.id)) {
+                window.location.replace('ticket-management.html');
+            } else {
+                renderTicketDetails(ticket);
+            }
+        }
+
+        function renderComments(tId) {
+            const comments = CyberRiskStore.getCommentsByTicket(tId);
+            document.getElementById('commentCount').textContent = comments.length;
+            const list = document.getElementById('commentsList');
+            if (!comments.length) {
+                list.innerHTML = '<p class="text-gray-500 text-sm italic">No comments yet. Start the conversation.</p>';
+                return;
+            }
+            list.innerHTML = comments.map(c => {
+                const isAdminC = c.user_role === 'ADMIN';
+                return `
+                    <div class="flex gap-3 ${isAdminC ? 'flex-row-reverse' : ''}">
+                        <div class="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${isAdminC ? 'bg-purple-500/20 text-purple-400' : 'bg-cyan-500/20 text-cyan-400'}">
+                            <span class="text-xs font-bold">${CyberRiskStore.escapeHtml((c.user_name || 'U').charAt(0).toUpperCase())}</span>
+                        </div>
+                        <div class="bg-[#1a2236] border border-[#1e2d40] p-3 rounded-lg max-w-[80%] ${isAdminC ? 'bg-purple-500/5 border-purple-500/20' : ''}">
+                            <div class="flex items-center gap-2 mb-1">
+                                <span class="text-xs font-bold text-white">${CyberRiskStore.escapeHtml(c.user_name)}</span>
+                                ${isAdminC ? '<span class="text-[10px] bg-purple-500/20 text-purple-300 px-1.5 rounded">Admin</span>' : ''}
+                                <span class="text-[10px] text-gray-500">${CyberRiskStore.formatShortDateTime(c.created_at)}</span>
+                            </div>
+                            <p class="text-sm text-gray-300 whitespace-pre-wrap">${CyberRiskStore.escapeHtml(c.content)}</p>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderTicketDetails(ticket) {
+            const main = document.getElementById('detailsMain');
+            main.innerHTML = `
+                <div class="mb-6">
+                    <a href="ticket-management.html" class="text-sm text-cyan-400 hover:text-cyan-300 mb-2 inline-block">&larr; Back to Tickets</a>
+                    <div class="flex flex-wrap items-center gap-3">
+                        <h1 class="text-2xl font-bold text-white">${CyberRiskStore.padTicketId(ticket.id)}: ${CyberRiskStore.escapeHtml(ticket.title)}</h1>
+                        <span class="inline-flex px-2 py-0.5 rounded text-xs font-semibold severity-${CyberRiskStore.escapeHtml(ticket.severity)} border">${CyberRiskStore.escapeHtml(ticket.severity)}</span>
+                        <span class="text-xs font-medium status-${CyberRiskStore.escapeHtml(ticket.status)} bg-gray-800 px-2 py-0.5 rounded">${CyberRiskStore.escapeHtml(ticket.status.replace('_', ' '))}</span>
+                    </div>
+                    <p class="text-sm text-gray-500 mt-2">
+                        Reported by <span class="text-white font-medium">${CyberRiskStore.escapeHtml(ticket.creator_name)}</span> on ${CyberRiskStore.formatDate(ticket.created_at, true)}
+                        ${ticket.ph_compliance ? ` | Compliance: <span class="text-yellow-400 font-bold">${CyberRiskStore.escapeHtml(ticket.ph_compliance)}</span>` : ''}
+                    </p>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="lg:col-span-2 space-y-6">
+                        <div class="bg-card border border-card rounded-xl p-6">
+                            <h2 class="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-3">Description</h2>
+                            <p class="text-white whitespace-pre-wrap">${CyberRiskStore.escapeHtml(ticket.description || 'No description provided.')}</p>
+                        </div>
+
+                        <div class="bg-card border border-card rounded-xl p-6">
+                            <h2 class="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-4">Discussion (<span id="commentCount">0</span>)</h2>
+
+                            <div id="commentsList" class="space-y-4 mb-6"></div>
+
+                            <form id="commentForm" class="flex gap-3">
+                                <input id="commentInput" type="text" placeholder="Type your message..." required class="flex-1 px-3 py-2 bg-[#1a2236] border border-[#1e2d40] rounded-lg text-sm text-white placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/50">
+                                <button type="submit" class="px-4 py-2 rounded-lg bg-cyan-500 text-white text-sm font-medium hover:bg-cyan-400 transition-colors">Send</button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <div class="space-y-6">
+                        <div class="bg-card border border-card rounded-xl p-6">
+                            <h2 class="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-3">Ticket Details</h2>
+                            <div class="space-y-3 text-sm">
+                                <div class="flex justify-between border-b border-gray-800/50 pb-2">
+                                    <span class="text-gray-500">Department</span>
+                                    <span class="text-white text-right">${CyberRiskStore.escapeHtml(ticket.department)}</span>
+                                </div>
+                                <div class="flex justify-between border-b border-gray-800/50 pb-2">
+                                    <span class="text-gray-500">Compliance</span>
+                                    <span class="text-yellow-400">${CyberRiskStore.escapeHtml(ticket.ph_compliance || 'General')}</span>
+                                </div>
+                                <div class="flex justify-between border-b border-gray-800/50 pb-2">
+                                    <span class="text-gray-500">Status</span>
+                                    <span class="status-${CyberRiskStore.escapeHtml(ticket.status)}">${CyberRiskStore.escapeHtml(ticket.status.replace('_', ' '))}</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span class="text-gray-500">Last Updated</span>
+                                    <span class="text-white">${CyberRiskStore.formatDate(ticket.updated_at)}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            renderComments(ticket.id);
+
+            document.getElementById('commentForm').addEventListener('submit', e => {
+                e.preventDefault();
+                const input = document.getElementById('commentInput');
+                const content = input.value.trim();
+                if (!content) return;
+                CyberRiskStore.addComment(ticket.id, currentUser.id, content);
+                input.value = '';
+                renderComments(ticket.id);
+            });
+        }
+    </script>
+</body>
+</html>

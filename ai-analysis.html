@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Threat Analysis - CyberRisk TMS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+    <div id="app-header"></div>
+
+    <div class="flex">
+        <div id="app-sidebar"></div>
+
+        <main id="aiMain" class="flex-1 p-6 lg:p-8 animate-fade-in"></main>
+    </div>
+
+    <!-- Modal Container -->
+    <div id="aiModalRoot"></div>
+
+    <script src="assets/js/store.js"></script>
+    <script src="assets/js/layout.js"></script>
+    <script src="assets/js/ai-engine.js"></script>
+    <script src="assets/js/dashboard.js"></script>
+    <script>
+        const currentUser = CyberRiskStore.requireAdmin();
+        const analyzer = new AIThreatAnalyzer();
+        let allAnalyses = [];
+
+        if (currentUser) {
+            CyberRiskLayout.render('ai');
+            renderAIAnalysis();
+        }
+
+        function riskColorClasses(color) {
+            const map = {
+                red: { bg: 'bg-red-500/10', bgSoft: 'bg-red-500/5', text: 'text-red-400', border: 'border-red-500/30', bar: 'from-red-500 to-red-400' },
+                orange: { bg: 'bg-orange-500/10', bgSoft: 'bg-orange-500/5', text: 'text-orange-400', border: 'border-orange-500/30', bar: 'from-orange-500 to-orange-400' },
+                yellow: { bg: 'bg-yellow-500/10', bgSoft: 'bg-yellow-500/5', text: 'text-yellow-400', border: 'border-yellow-500/30', bar: 'from-yellow-500 to-yellow-400' },
+                cyan: { bg: 'bg-cyan-500/10', bgSoft: 'bg-cyan-500/5', text: 'text-cyan-400', border: 'border-cyan-500/30', bar: 'from-cyan-500 to-cyan-400' },
+                blue: { bg: 'bg-blue-500/10', bgSoft: 'bg-blue-500/5', text: 'text-blue-400', border: 'border-blue-500/30', bar: 'from-blue-500 to-blue-400' }
+            };
+            return map[color] || map.cyan;
+        }
+
+        function renderAIAnalysis() {
+            const tickets = CyberRiskStore.getTickets();
+            const full = analyzer.analyzeAllTickets(tickets);
+            const intel = analyzer.getThreatIntelligence(tickets);
+            allAnalyses = full.analyses;
+
+            const avgColor = full.average_risk_score >= 60 ? 'text-red-400' : (full.average_risk_score >= 40 ? 'text-yellow-400' : 'text-green-400');
+            const nowTime = new Date().toTimeString().slice(0, 8);
+
+            const sevColors = {
+                CRITICAL: ['bg-red-500', 'text-red-400'],
+                HIGH: ['bg-orange-500', 'text-orange-400'],
+                MEDIUM: ['bg-yellow-500', 'text-yellow-400'],
+                LOW: ['bg-cyan-500', 'text-cyan-400'],
+                INFO: ['bg-blue-500', 'text-blue-400']
+            };
+
+            document.getElementById('aiMain').innerHTML = `
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+                    <div class="flex items-center gap-3">
+                        <div class="p-2 rounded-lg bg-cyan-500/20 ai-glow">
+                            <svg class="w-6 h-6 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/>
+                            </svg>
+                        </div>
+                        <div>
+                            <h1 class="text-2xl font-bold text-white">AI Threat Analysis</h1>
+                            <p class="text-sm text-gray-500">Intelligent cybersecurity threat detection & compliance mapping</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 text-xs text-gray-500">
+                        <span class="w-2 h-2 rounded-full bg-green-400 pulse-dot"></span>
+                        AI Engine Active · Last scan: ${nowTime}
+                    </div>
+                </div>
+
+                <!-- Summary Cards -->
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+                    <div class="bg-card border border-card rounded-xl p-5">
+                        <p class="text-xs text-gray-500 uppercase tracking-wider">Tickets Analyzed</p>
+                        <p class="text-3xl font-bold text-white mt-1">${full.total_tickets}</p>
+                        <p class="text-xs text-cyan-400 mt-1">Real-time analysis</p>
+                    </div>
+                    <div class="bg-card border border-card rounded-xl p-5">
+                        <p class="text-xs text-gray-500 uppercase tracking-wider">Avg Risk Score</p>
+                        <p class="text-3xl font-bold ${avgColor} mt-1">${full.average_risk_score}/100</p>
+                        <div class="risk-meter mt-2"></div>
+                    </div>
+                    <div class="bg-card border border-card rounded-xl p-5">
+                        <p class="text-xs text-gray-500 uppercase tracking-wider">Critical Open</p>
+                        <p class="text-3xl font-bold text-red-400 mt-1">${intel.critical_open}</p>
+                        <p class="text-xs text-red-400 mt-1">Requires immediate action</p>
+                    </div>
+                    <div class="bg-card border border-card rounded-xl p-5">
+                        <p class="text-xs text-gray-500 uppercase tracking-wider">MITRE Techniques</p>
+                        <p class="text-3xl font-bold text-purple-400 mt-1">${full.unique_mitre_techniques.length}</p>
+                        <p class="text-xs text-purple-400 mt-1">Unique attack patterns</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- Left Column -->
+                    <div class="lg:col-span-1 space-y-6">
+                        <div class="bg-card border border-card rounded-xl p-5">
+                            <h2 class="text-lg font-semibold text-white mb-4">Threat Distribution</h2>
+                            ${full.threat_distribution.length ? `
+                                <div class="space-y-3">
+                                    ${full.threat_distribution.map(([type, count]) => {
+                                        const pct = full.total_tickets > 0 ? (count / full.total_tickets) * 100 : 0;
+                                        return `
+                                            <div>
+                                                <div class="flex items-center justify-between text-sm mb-1">
+                                                    <span class="text-gray-300">${CyberRiskStore.escapeHtml(type)}</span>
+                                                    <span class="text-cyan-400 font-mono">${count}</span>
+                                                </div>
+                                                <div class="w-full bg-gray-800 rounded-full h-2">
+                                                    <div class="bg-gradient-to-r from-cyan-500 to-cyan-400 h-2 rounded-full transition-all" style="width: ${pct}%"></div>
+                                                </div>
+                                            </div>
+                                        `;
+                                    }).join('')}
+                                </div>
+                            ` : '<p class="text-gray-500 text-sm">No threats detected yet</p>'}
+                        </div>
+
+                        <div class="bg-card border border-card rounded-xl p-5">
+                            <h2 class="text-lg font-semibold text-white mb-4 flex items-center gap-2">
+                                <svg class="w-5 h-5 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
+                                </svg>
+                                MITRE ATT&CK
+                            </h2>
+                            ${full.unique_mitre_techniques.length ? `
+                                <div class="space-y-2">
+                                    ${full.unique_mitre_techniques.map(t => `
+                                        <div class="flex items-center gap-2 p-2 rounded-lg bg-purple-500/5 border border-purple-500/20">
+                                            <span class="text-xs font-mono text-purple-400 bg-purple-500/10 px-2 py-0.5 rounded">${CyberRiskStore.escapeHtml(t.id)}</span>
+                                            <span class="text-xs text-gray-300">${CyberRiskStore.escapeHtml(t.name)}</span>
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            ` : '<p class="text-gray-500 text-sm">No techniques identified</p>'}
+                        </div>
+
+                        <div class="bg-card border border-card rounded-xl p-5">
+                            <h2 class="text-lg font-semibold text-white mb-4">Severity Distribution</h2>
+                            <div class="space-y-3">
+                                ${Object.entries(full.severity_distribution).map(([sev, count]) => {
+                                    const pct = full.total_tickets > 0 ? (count / full.total_tickets) * 100 : 0;
+                                    const [barCls, textCls] = sevColors[sev] || ['bg-gray-500', 'text-gray-400'];
+                                    return `
+                                        <div class="flex items-center gap-3">
+                                            <span class="w-16 text-xs ${textCls}">${sev}</span>
+                                            <div class="flex-1 bg-gray-800 rounded-full h-2">
+                                                <div class="${barCls} h-2 rounded-full" style="width: ${pct}%"></div>
+                                            </div>
+                                            <span class="text-xs text-gray-400 font-mono w-8 text-right">${count}</span>
+                                        </div>
+                                    `;
+                                }).join('')}
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right Column -->
+                    <div class="lg:col-span-2 space-y-6">
+                        <div class="bg-card border border-card rounded-xl p-5">
+                            <h2 class="text-lg font-semibold text-white mb-4">Top Threat Categories</h2>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                ${full.top_threats.length ? full.top_threats.map(([threat, count], idx) => `
+                                    <div class="flex items-center gap-3 p-3 rounded-lg bg-gray-800/30 border border-gray-700/50">
+                                        <span class="w-8 h-8 rounded-lg bg-cyan-500/20 flex items-center justify-center text-sm font-bold text-cyan-400">${idx + 1}</span>
+                                        <div class="flex-1">
+                                            <p class="text-sm text-white">${CyberRiskStore.escapeHtml(threat)}</p>
+                                            <p class="text-xs text-gray-500">${count} ticket(s)</p>
+                                        </div>
+                                    </div>
+                                `).join('') : '<p class="text-gray-500 text-sm col-span-2">No threats to display</p>'}
+                            </div>
+                        </div>
+
+                        <div class="bg-card border border-card rounded-xl">
+                            <div class="p-5 border-b border-card">
+                                <h2 class="text-lg font-semibold text-white">Detailed Ticket Analysis</h2>
+                                <p class="text-xs text-gray-500">AI-powered analysis of individual tickets</p>
+                            </div>
+                            <div class="divide-y divide-gray-800/50 max-h-[600px] overflow-y-auto">
+                                ${full.analyses.length ? full.analyses.map(a => {
+                                    const rc = riskColorClasses(a.risk_level.color);
+                                    return `
+                                        <div class="p-4 hover:bg-gray-800/20 transition-colors">
+                                            <div class="flex items-start justify-between gap-4">
+                                                <div class="flex-1">
+                                                    <div class="flex items-center gap-2 mb-1">
+                                                        <span class="text-xs font-mono text-cyan-400">${CyberRiskStore.padTicketId(a.ticket_id)}</span>
+                                                        <span class="text-xs px-2 py-0.5 rounded ${rc.bg} ${rc.text} border ${rc.border}">${a.risk_level.label}</span>
+                                                        <span class="text-xs text-gray-500">Confidence: ${a.confidence}</span>
+                                                    </div>
+                                                    <p class="text-sm text-white font-medium">${CyberRiskStore.escapeHtml(a.ticket_title)}</p>
+                                                    <div class="flex items-center gap-4 mt-2">
+                                                        <div class="flex items-center gap-1.5">
+                                                            <span class="text-xs text-gray-500">Threat:</span>
+                                                            <span class="text-xs text-cyan-400">${CyberRiskStore.escapeHtml(a.threat_type.primary)}</span>
+                                                        </div>
+                                                        <div class="flex items-center gap-1.5">
+                                                            <span class="text-xs text-gray-500">Risk Score:</span>
+                                                            <span class="text-xs font-mono ${rc.text}">${a.risk_score}/100</span>
+                                                        </div>
+                                                    </div>
+                                                    ${a.mitre_techniques.length ? `
+                                                        <div class="flex flex-wrap gap-1 mt-2">
+                                                            ${a.mitre_techniques.map(t => `<span class="text-xs font-mono bg-purple-500/10 text-purple-400 px-1.5 py-0.5 rounded">${CyberRiskStore.escapeHtml(t.id)}</span>`).join('')}
+                                                        </div>
+                                                    ` : ''}
+                                                </div>
+                                                <button type="button" onclick="openAnalysisModal(${a.ticket_id})" class="text-xs text-cyan-400 hover:text-cyan-300 whitespace-nowrap">View Details &rarr;</button>
+                                            </div>
+                                        </div>
+                                    `;
+                                }).join('') : '<div class="p-8 text-center text-gray-500">No tickets to analyze</div>'}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function closeAnalysisModal() {
+            document.getElementById('aiModalRoot').innerHTML = '';
+        }
+
+        function openAnalysisModal(ticketId) {
+            const a = allAnalyses.find(x => x.ticket_id === ticketId);
+            if (!a) return;
+            const rc = riskColorClasses(a.risk_level.color);
+            const indicatorEntries = Object.entries(a.indicators || {});
+
+            document.getElementById('aiModalRoot').innerHTML = `
+                <div class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this) closeAnalysisModal()">
+                    <div class="bg-card border border-card rounded-xl max-w-3xl w-full max-h-[90vh] overflow-y-auto" onclick="event.stopPropagation()">
+                        <div class="sticky top-0 bg-card border-b border-card p-5 flex items-center justify-between">
+                            <div>
+                                <h2 class="text-lg font-bold text-white">AI Analysis Report</h2>
+                                <p class="text-xs text-gray-500">${CyberRiskStore.padTicketId(a.ticket_id)} · Generated ${a.analysis_timestamp}</p>
+                            </div>
+                            <button type="button" onclick="closeAnalysisModal()" class="text-gray-400 hover:text-white">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                            </button>
+                        </div>
+
+                        <div class="p-5 space-y-5">
+                            <div class="${rc.bgSoft} border ${rc.border} rounded-lg p-4">
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="text-sm text-gray-400">Risk Assessment</span>
+                                    <span class="text-lg font-bold ${rc.text}">${a.risk_level.label}</span>
+                                </div>
+                                <div class="w-full bg-gray-800 rounded-full h-3">
+                                    <div class="bg-gradient-to-r ${rc.bar} h-3 rounded-full" style="width: ${a.risk_score}%"></div>
+                                </div>
+                                <p class="text-right text-xs text-gray-500 mt-1">Score: ${a.risk_score}/100</p>
+                            </div>
+
+                            <div>
+                                <h3 class="text-sm font-semibold text-white mb-2">Threat Classification</h3>
+                                <div class="flex flex-wrap gap-2">
+                                    ${a.threat_type.all.map(type => `<span class="px-3 py-1 rounded-lg bg-cyan-500/10 text-cyan-400 border border-cyan-500/30 text-xs">${CyberRiskStore.escapeHtml(type)}</span>`).join('')}
+                                </div>
+                            </div>
+
+                            ${a.mitre_techniques.length ? `
+                                <div>
+                                    <h3 class="text-sm font-semibold text-white mb-2">MITRE ATT&CK Techniques</h3>
+                                    <div class="space-y-2">
+                                        ${a.mitre_techniques.map(t => `
+                                            <div class="flex items-center gap-3 p-2 rounded-lg bg-purple-500/5 border border-purple-500/20">
+                                                <span class="text-xs font-mono text-purple-400 bg-purple-500/10 px-2 py-0.5 rounded">${CyberRiskStore.escapeHtml(t.id)}</span>
+                                                <span class="text-xs text-gray-300">${CyberRiskStore.escapeHtml(t.name)}</span>
+                                            </div>
+                                        `).join('')}
+                                    </div>
+                                </div>
+                            ` : ''}
+
+                            <div>
+                                <h3 class="text-sm font-semibold text-white mb-2">Compliance Impact</h3>
+                                <div class="space-y-2">
+                                    ${a.compliance_impact.map(comp => `
+                                        <div class="p-3 rounded-lg bg-gray-800/30 border border-gray-700/50">
+                                            <div class="flex items-center gap-2 mb-1">
+                                                <span class="text-xs font-bold text-yellow-400">${CyberRiskStore.escapeHtml(comp.framework)}</span>
+                                                <span class="text-xs px-1.5 py-0.5 rounded ${comp.urgency === 'IMMEDIATE' ? 'bg-red-500/20 text-red-400' : (comp.urgency === 'URGENT' ? 'bg-orange-500/20 text-orange-400' : 'bg-gray-500/20 text-gray-400')}">${comp.urgency}</span>
+                                            </div>
+                                            <p class="text-xs text-gray-400">${CyberRiskStore.escapeHtml(comp.action)}</p>
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            </div>
+
+                            <div>
+                                <h3 class="text-sm font-semibold text-white mb-2">AI Recommendations</h3>
+                                <div class="space-y-3">
+                                    <div>
+                                        <p class="text-xs font-medium text-red-400 mb-1">🔴 Immediate Actions</p>
+                                        <ul class="space-y-1">
+                                            ${a.recommendations.immediate.map(r => `<li class="text-xs text-gray-400 flex items-start gap-2"><span class="text-red-400 mt-0.5">&bull;</span>${CyberRiskStore.escapeHtml(r)}</li>`).join('')}
+                                        </ul>
+                                    </div>
+                                    <div>
+                                        <p class="text-xs font-medium text-yellow-400 mb-1">🟡 Short-term Actions</p>
+                                        <ul class="space-y-1">
+                                            ${a.recommendations.short_term.map(r => `<li class="text-xs text-gray-400 flex items-start gap-2"><span class="text-yellow-400 mt-0.5">&bull;</span>${CyberRiskStore.escapeHtml(r)}</li>`).join('')}
+                                        </ul>
+                                    </div>
+                                    <div>
+                                        <p class="text-xs font-medium text-cyan-400 mb-1">🔵 Long-term Actions</p>
+                                        <ul class="space-y-1">
+                                            ${a.recommendations.long_term.map(r => `<li class="text-xs text-gray-400 flex items-start gap-2"><span class="text-cyan-400 mt-0.5">&bull;</span>${CyberRiskStore.escapeHtml(r)}</li>`).join('')}
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+
+                            ${indicatorEntries.length ? `
+                                <div>
+                                    <h3 class="text-sm font-semibold text-white mb-2">Technical Indicators</h3>
+                                    <div class="space-y-2">
+                                        ${indicatorEntries.map(([type, values]) => `
+                                            <div class="p-2 rounded-lg bg-gray-800/30 border border-gray-700/50">
+                                                <p class="text-xs font-medium text-gray-400 mb-1 capitalize">${type.replace('_', ' ')}</p>
+                                                <div class="flex flex-wrap gap-1">
+                                                    ${values.map(v => `<span class="text-xs font-mono text-cyan-400 bg-cyan-500/10 px-1.5 py-0.5 rounded">${CyberRiskStore.escapeHtml(v)}</span>`).join('')}
+                                                </div>
+                                            </div>
+                                        `).join('')}
+                                    </div>
+                                </div>
+                            ` : ''}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        document.addEventListener('keydown', e => {
+            if (e.key === 'Escape') closeAnalysisModal();
+        });
+    </script>
+</body>
+</html>

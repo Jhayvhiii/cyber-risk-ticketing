@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tickets - CyberRisk TMS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+    <div id="app-header"></div>
+
+    <div class="flex">
+        <div id="app-sidebar"></div>
+
+        <main class="flex-1 p-6 lg:p-8 animate-fade-in">
+            <div class="flex items-center justify-between mb-6">
+                <div>
+                    <h1 id="pageTitle" class="text-2xl font-bold text-white">Tickets</h1>
+                    <p id="pageSubtitle" class="text-sm text-gray-500 mt-1"></p>
+                </div>
+                <div id="headerAction"></div>
+            </div>
+
+            <!-- SEARCH & FILTER BAR -->
+            <div class="mb-6 bg-card border border-card rounded-xl p-4">
+                <form id="filterForm" class="flex flex-col sm:flex-row gap-3">
+                    <div class="flex-1">
+                        <input type="text" id="searchInput" placeholder="Search by title..." class="w-full px-3 py-2 bg-[#1a2236] border border-[#1e2d40] rounded-lg text-sm text-white placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/50 transition-all">
+                    </div>
+                    <select id="statusFilter" class="px-3 py-2 bg-[#1a2236] border border-[#1e2d40] rounded-lg text-sm text-white focus:outline-none focus:ring-2 focus:ring-cyan-500/50 transition-all cursor-pointer">
+                        <option value="">All Statuses</option>
+                        <option value="OPEN">Open</option>
+                        <option value="IN_PROGRESS">In Progress</option>
+                        <option value="RESOLVED">Resolved</option>
+                        <option value="CLOSED">Closed</option>
+                    </select>
+                    <select id="severityFilter" class="px-3 py-2 bg-[#1a2236] border border-[#1e2d40] rounded-lg text-sm text-white focus:outline-none focus:ring-2 focus:ring-cyan-500/50 transition-all cursor-pointer">
+                        <option value="">All Severities</option>
+                        <option value="URGENT">Urgent</option>
+                        <option value="HIGH">High</option>
+                        <option value="NORMAL">Normal</option>
+                        <option value="LOW">Low</option>
+                    </select>
+                    <button type="submit" class="px-4 py-2 rounded-lg bg-cyan-500 text-white text-sm font-medium hover:bg-cyan-400 transition-colors">Filter</button>
+                    <button type="button" id="clearFilterBtn" class="hidden px-4 py-2 rounded-lg border border-gray-700 text-gray-400 hover:text-white hover:bg-gray-800/50 transition-colors text-sm font-medium">Clear</button>
+                </form>
+            </div>
+
+            <div id="alertBox" class="hidden mb-4 p-3 rounded-lg text-sm"></div>
+
+            <div class="bg-card border border-card rounded-xl overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead id="ticketsThead"></thead>
+                        <tbody id="ticketsTbody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Create Ticket Modal (USER ONLY) -->
+    <div id="createModal" class="fixed inset-0 z-50 hidden modal-overlay flex items-center justify-center p-4">
+        <div class="bg-card border border-card rounded-xl max-w-md w-full p-6 shadow-2xl">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-lg font-bold text-white">Create New Ticket</h2>
+                <button type="button" onclick="closeModal('createModal')" class="text-gray-400 hover:text-white transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <form id="createTicketForm" class="space-y-4">
+                <div>
+                    <label for="title" class="block text-sm font-medium text-gray-300 mb-1.5">Title *</label>
+                    <input id="title" name="title" type="text" placeholder="Security issue description" class="w-full px-3 py-2 bg-[#1a2236] border border-[#1e2d40] rounded-lg text-sm text-white placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/50 transition-all" required>
+                </div>
+
+                <div>
+                    <label for="description" class="block text-sm font-medium text-gray-300 mb-1.5">Description</label>
+                    <textarea id="description" name="description" rows="3" placeholder="Detailed description..." class="w-full px-3 py-2 bg-[#1a2236] border border-[#1e2d40] rounded-lg text-sm text-white placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/50 transition-all resize-none"></textarea>
+                </div>
+
+                <div>
+                    <label for="ph_compliance" class="block text-sm font-medium text-gray-300 mb-1.5">Compliance Framework</label>
+                    <select id="ph_compliance" name="ph_compliance" class="w-full px-3 py-2 bg-[#1a2236] border border-[#1e2d40] rounded-lg text-sm text-white focus:outline-none focus:ring-2 focus:ring-cyan-500/50 transition-all cursor-pointer">
+                        <option value="">None / General Issue</option>
+                        <option value="DPA">DPA (Data Privacy Act)</option>
+                        <option value="RA10175">RA 10175 (Cybercrime Prevention)</option>
+                        <option value="DICT">DICT Framework</option>
+                        <option value="BSP">BSP IT Risk</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="severity" class="block text-sm font-medium text-gray-300 mb-1.5">Severity</label>
+                    <select id="severity" name="severity" class="w-full px-3 py-2 bg-[#1a2236] border border-[#1e2d40] rounded-lg text-sm text-white focus:outline-none focus:ring-2 focus:ring-cyan-500/50 transition-all cursor-pointer">
+                        <option value="URGENT">Urgent</option>
+                        <option value="HIGH">High</option>
+                        <option value="NORMAL" selected>Normal</option>
+                        <option value="LOW">Low</option>
+                    </select>
+                </div>
+
+                <div class="flex gap-3 pt-2">
+                    <button type="submit" class="flex-1 py-2 rounded-lg bg-gradient-to-r from-cyan-500 to-cyan-600 text-white text-sm font-medium hover:from-cyan-400 hover:to-cyan-500 transition-all">Create Ticket</button>
+                    <button type="button" onclick="closeModal('createModal')" class="px-4 py-2 rounded-lg border border-gray-700 text-gray-400 hover:text-white hover:bg-gray-800/50 transition-all">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Update Status Modal (ADMIN ONLY) -->
+    <div id="updateModal" class="fixed inset-0 z-50 hidden modal-overlay flex items-center justify-center p-4">
+        <div class="bg-card border border-card rounded-xl max-w-md w-full p-6 shadow-2xl">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-lg font-bold text-white">Update Status <span id="updateTicketId" class="text-cyan-400"></span></h2>
+                <button type="button" onclick="closeModal('updateModal')" class="text-gray-400 hover:text-white transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <form id="updateStatusForm" class="space-y-4">
+                <input type="hidden" id="update_ticket_id">
+
+                <div>
+                    <label for="update_status" class="block text-sm font-medium text-gray-300 mb-1.5">Status</label>
+                    <select id="update_status" class="w-full px-3 py-2 bg-[#1a2236] border border-[#1e2d40] rounded-lg text-sm text-white focus:outline-none focus:ring-2 focus:ring-cyan-500/50 transition-all cursor-pointer">
+                        <option value="OPEN">Open</option>
+                        <option value="IN_PROGRESS">In Progress</option>
+                        <option value="RESOLVED">Resolved</option>
+                        <option value="CLOSED">Closed</option>
+                    </select>
+                </div>
+
+                <div class="flex gap-3 pt-2">
+                    <button type="submit" class="flex-1 py-2 rounded-lg bg-gradient-to-r from-cyan-500 to-cyan-600 text-white text-sm font-medium hover:from-cyan-400 hover:to-cyan-500 transition-all">Save Changes</button>
+                    <button type="button" onclick="closeModal('updateModal')" class="px-4 py-2 rounded-lg border border-gray-700 text-gray-400 hover:text-white hover:bg-gray-800/50 transition-all">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="assets/js/store.js"></script>
+    <script src="assets/js/layout.js"></script>
+    <script src="assets/js/dashboard.js"></script>
+    <script>
+        const currentUser = CyberRiskStore.requireLogin();
+        const isAdmin = currentUser ? currentUser.role === 'ADMIN' : false;
+
+        function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+        function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+        function openUpdateModal(ticketId, status) {
+            document.getElementById('update_ticket_id').value = ticketId;
+            document.getElementById('updateTicketId').textContent = CyberRiskStore.padTicketId(ticketId);
+            document.getElementById('update_status').value = status;
+            openModal('updateModal');
+        }
+
+        function showAlert(msg, type = 'success') {
+            const box = document.getElementById('alertBox');
+            box.textContent = msg;
+            box.className = `mb-4 p-3 rounded-lg text-sm ${type === 'success' ? 'toast-success' : 'toast-error'}`;
+            box.classList.remove('hidden');
+        }
+
+        function renderTickets() {
+            const search = document.getElementById('searchInput').value.trim().toLowerCase();
+            const status = document.getElementById('statusFilter').value;
+            const severity = document.getElementById('severityFilter').value;
+
+            const clearBtn = document.getElementById('clearFilterBtn');
+            if (search || status || severity) {
+                clearBtn.classList.remove('hidden');
+            } else {
+                clearBtn.classList.add('hidden');
+            }
+
+            let tickets = CyberRiskStore.getTickets();
+            if (!isAdmin) {
+                tickets = tickets.filter(t => t.created_by === currentUser.id || t.assigned_to === currentUser.id);
+            }
+            if (search) tickets = tickets.filter(t => t.title.toLowerCase().includes(search));
+            if (status) tickets = tickets.filter(t => t.status === status);
+            if (severity) tickets = tickets.filter(t => t.severity === severity);
+
+            const tbody = document.getElementById('ticketsTbody');
+            if (!tickets.length) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="${isAdmin ? 8 : 6}" class="px-5 py-8 text-center text-gray-500">
+                            ${isAdmin ? 'No tickets found.' : 'You have no tickets yet. Create one to get started.'}
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tbody.innerHTML = tickets.map(ticket => {
+                const sla = CyberRiskStore.getSlaStatus(ticket.created_at, ticket.status);
+                return `
+                    <tr class="border-b border-gray-800/50 hover:bg-gray-800/30 transition-colors">
+                        <td class="px-5 py-3 text-cyan-400 font-mono text-xs">#${ticket.id}</td>
+                        <td class="px-5 py-3">
+                            <a href="ticket-details.html?id=${ticket.id}" class="text-white hover:text-cyan-400 transition-colors font-medium">
+                                ${CyberRiskStore.escapeHtml(ticket.title)}
+                            </a>
+                        </td>
+                        ${isAdmin ? `<td class="px-5 py-3 text-gray-400 text-xs">${CyberRiskStore.escapeHtml(ticket.creator_name)}</td>` : ''}
+                        <td class="px-5 py-3">
+                            ${ticket.ph_compliance
+                                ? `<span class="inline-flex px-2 py-0.5 rounded text-[10px] font-bold bg-yellow-500/10 text-yellow-400 border border-yellow-500/30">${CyberRiskStore.escapeHtml(ticket.ph_compliance)}</span>`
+                                : '<span class="text-gray-600 text-xs">-</span>'}
+                        </td>
+                        <td class="px-5 py-3">
+                            <span class="inline-flex px-2 py-0.5 rounded text-xs font-semibold severity-${CyberRiskStore.escapeHtml(ticket.severity)} border">
+                                ${CyberRiskStore.escapeHtml(ticket.severity)}
+                            </span>
+                        </td>
+                        <td class="px-5 py-3">
+                            <span class="text-xs font-medium status-${CyberRiskStore.escapeHtml(ticket.status)}">
+                                ${CyberRiskStore.escapeHtml(ticket.status.replace('_', ' '))}
+                            </span>
+                        </td>
+                        <td class="px-5 py-3">
+                            <span class="inline-flex px-2 py-1 rounded text-xs font-medium ${sla.bg} ${sla.color}">
+                                ${sla.label}
+                            </span>
+                        </td>
+                        ${isAdmin ? `
+                            <td class="px-5 py-3">
+                                <button type="button" onclick="openUpdateModal(${ticket.id}, '${CyberRiskStore.escapeHtml(ticket.status)}')" class="text-xs px-3 py-1 rounded bg-cyan-500/20 text-cyan-400 hover:bg-cyan-500/30 transition-colors font-medium border border-cyan-500/30">
+                                    Update Status
+                                </button>
+                            </td>
+                        ` : ''}
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        if (currentUser) {
+            CyberRiskLayout.render('tickets');
+            document.title = (isAdmin ? 'Manage Tickets' : 'My Tickets') + ' - CyberRisk TMS';
+            document.getElementById('pageTitle').textContent = isAdmin ? 'Manage Tickets' : 'My Tickets';
+            document.getElementById('pageSubtitle').textContent = isAdmin
+                ? 'View and manage the status of all reported issues'
+                : 'Create and view your personal security reports';
+
+            if (!isAdmin) {
+                document.getElementById('headerAction').innerHTML = `
+                    <button type="button" onclick="openModal('createModal')" class="flex items-center gap-2 px-4 py-2 rounded-lg bg-cyan-500 text-white text-sm font-medium hover:bg-cyan-400 transition-colors">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+                        </svg>
+                        New Ticket
+                    </button>
+                `;
+            }
+
+            document.getElementById('ticketsThead').innerHTML = `
+                <tr class="border-b border-card">
+                    <th class="px-5 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">ID</th>
+                    <th class="px-5 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Title</th>
+                    ${isAdmin ? '<th class="px-5 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Reported By</th>' : ''}
+                    <th class="px-5 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Compliance</th>
+                    <th class="px-5 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Severity</th>
+                    <th class="px-5 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Status</th>
+                    <th class="px-5 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">SLA Timer</th>
+                    ${isAdmin ? '<th class="px-5 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Action</th>' : ''}
+                </tr>
+            `;
+
+            document.getElementById('filterForm').addEventListener('submit', e => {
+                e.preventDefault();
+                renderTickets();
+            });
+            document.getElementById('searchInput').addEventListener('input', renderTickets);
+            document.getElementById('statusFilter').addEventListener('change', renderTickets);
+            document.getElementById('severityFilter').addEventListener('change', renderTickets);
+            document.getElementById('clearFilterBtn').addEventListener('click', () => {
+                document.getElementById('searchInput').value = '';
+                document.getElementById('statusFilter').value = '';
+                document.getElementById('severityFilter').value = '';
+                renderTickets();
+            });
+
+            document.getElementById('createTicketForm').addEventListener('submit', e => {
+                e.preventDefault();
+                const title = document.getElementById('title').value.trim();
+                const description = document.getElementById('description').value.trim();
+                const ph_compliance = document.getElementById('ph_compliance').value;
+                const severity = document.getElementById('severity').value;
+                if (!title) {
+                    showAlert('Title is required', 'error');
+                    return;
+                }
+                CyberRiskStore.createTicket({
+                    title,
+                    description,
+                    severity,
+                    ph_compliance,
+                    userId: currentUser.id,
+                    department: currentUser.department
+                });
+                e.target.reset();
+                closeModal('createModal');
+                showAlert('Ticket created successfully', 'success');
+                renderTickets();
+            });
+
+            document.getElementById('updateStatusForm').addEventListener('submit', e => {
+                e.preventDefault();
+                const ticketId = Number(document.getElementById('update_ticket_id').value);
+                const status = document.getElementById('update_status').value;
+                CyberRiskStore.updateTicketStatus(ticketId, status, currentUser.id);
+                closeModal('updateModal');
+                showAlert('Ticket status updated successfully', 'success');
+                renderTickets();
+            });
+
+            document.addEventListener('keydown', e => {
+                if (e.key === 'Escape') {
+                    closeModal('createModal');
+                    closeModal('updateModal');
+                }
+            });
+
+            renderTickets();
+        }
+    </script>
+</body>
+</html>

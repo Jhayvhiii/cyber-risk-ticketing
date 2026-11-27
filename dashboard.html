@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - CyberRisk TMS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+    <div id="app-header"></div>
+
+    <div class="flex">
+        <div id="app-sidebar"></div>
+
+        <main id="dashboardMain" class="flex-1 p-8 overflow-y-auto animate-fade-in" style="max-height: calc(100vh - 64px);"></main>
+    </div>
+
+    <script src="assets/js/store.js"></script>
+    <script src="assets/js/layout.js"></script>
+    <script src="assets/js/dashboard.js"></script>
+    <script>
+        const currentUser = CyberRiskStore.requireLogin();
+        if (currentUser) {
+            CyberRiskLayout.render('dashboard');
+            renderDashboard(currentUser);
+        }
+
+        function renderDashboard(user) {
+            const isAdmin = user.role === 'ADMIN';
+            const allTickets = CyberRiskStore.getTickets();
+            const tickets = isAdmin ? allTickets : allTickets.filter(t => t.created_by === user.id);
+            const main = document.getElementById('dashboardMain');
+
+            const isClosed = s => s === 'CLOSED' || s === 'RESOLVED';
+            const total = tickets.length;
+            const open = tickets.filter(t => !isClosed(t.status)).length;
+            const urgent = tickets.filter(t => t.severity === 'URGENT' && !isClosed(t.status)).length;
+            const fourth = isAdmin
+                ? tickets.filter(t => t.sla_breached || CyberRiskStore.getSlaStatus(t.created_at, t.status).label === 'BREACHED').length
+                : tickets.filter(t => isClosed(t.status)).length;
+
+            const sevCounts = { URGENT: 0, HIGH: 0, NORMAL: 0, LOW: 0 };
+            tickets.forEach(t => {
+                if (sevCounts[t.severity] !== undefined) sevCounts[t.severity]++;
+            });
+
+            if (isAdmin) {
+                const deptMap = {};
+                tickets.forEach(t => {
+                    if (!deptMap[t.department]) deptMap[t.department] = { department: t.department, total: 0, open: 0, critical: 0 };
+                    deptMap[t.department].total++;
+                    if (!isClosed(t.status)) {
+                        deptMap[t.department].open++;
+                        if (t.severity === 'URGENT') deptMap[t.department].critical++;
+                    }
+                });
+                const deptList = Object.values(deptMap).sort((a, b) => b.total - a.total);
+                const topDepts = deptList.slice(0, 5);
+
+                main.innerHTML = `
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+                        <div>
+                            <h1 class="text-3xl font-bold text-white tracking-tight">System Security Overview</h1>
+                            <p class="text-sm text-gray-400 mt-1"><span class="text-blue-400">●</span> Monitoring all departments and users</p>
+                        </div>
+                        <button onclick="location.reload()" class="btn-outline">Refresh</button>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5 mb-8">
+                        <div class="metric-card"><span class="metric-label">Global Tickets</span><p class="metric-value text-white mt-2">${total}</p></div>
+                        <div class="metric-card"><span class="metric-label">Open Issues</span><p class="metric-value text-white mt-2">${open}</p></div>
+                        <div class="metric-card"><span class="metric-label">Urgent Threats</span><p class="metric-value text-red-400 mt-2">${urgent}</p></div>
+                        <div class="metric-card"><span class="metric-label">SLA Breaches</span><p class="metric-value text-red-400 mt-2">${fourth}</p></div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                        <div class="glass-card p-5"><h3 class="text-sm font-semibold text-gray-400 mb-4">Global Severity</h3><div class="h-64"><canvas id="sevChart"></canvas></div></div>
+                        <div class="glass-card p-5"><h3 class="text-sm font-semibold text-gray-400 mb-4">Top Departments</h3><div class="h-64"><canvas id="deptChart"></canvas></div></div>
+                    </div>
+
+                    <div class="glass-card mt-6">
+                        <div class="p-5 border-b border-[#1e2d40]"><h2 class="text-lg font-semibold text-white">Department Risk Breakdown</h2></div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-sm">
+                                <thead>
+                                    <tr class="border-b border-[#1e2d40]">
+                                        <th class="px-5 py-3 text-left text-gray-500">Department</th>
+                                        <th class="px-5 py-3 text-left text-gray-500">Total</th>
+                                        <th class="px-5 py-3 text-left text-gray-500">Open</th>
+                                        <th class="px-5 py-3 text-left text-gray-500">Urgent</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${deptList.length ? deptList.map(d => `
+                                        <tr class="border-b border-gray-800/50">
+                                            <td class="px-5 py-3 text-white">${CyberRiskStore.escapeHtml(d.department)}</td>
+                                            <td class="px-5 py-3 text-gray-400">${d.total}</td>
+                                            <td class="px-5 py-3 text-yellow-400">${d.open}</td>
+                                            <td class="px-5 py-3 text-red-400">${d.critical}</td>
+                                        </tr>
+                                    `).join('') : '<tr><td colspan="4" class="px-5 py-6 text-center text-gray-500">No tickets yet.</td></tr>'}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                `;
+
+                new Chart(document.getElementById('sevChart').getContext('2d'), {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Urgent', 'High', 'Normal', 'Low'],
+                        datasets: [{ data: [sevCounts.URGENT, sevCounts.HIGH, sevCounts.NORMAL, sevCounts.LOW], backgroundColor: ['#ef4444', '#f97316', '#22d3ee', '#4ade80'] }]
+                    },
+                    options: { maintainAspectRatio: false, cutout: '70%', plugins: { legend: { labels: { color: '#94a3b8' } } } }
+                });
+
+                new Chart(document.getElementById('deptChart').getContext('2d'), {
+                    type: 'bar',
+                    data: {
+                        labels: topDepts.map(d => d.department.length > 22 ? d.department.slice(0, 22) + '…' : d.department),
+                        datasets: [{ label: 'Tickets', data: topDepts.map(d => d.total), backgroundColor: 'rgba(34, 211, 238, 0.5)', borderColor: '#22d3ee', borderWidth: 1 }]
+                    },
+                    options: {
+                        maintainAspectRatio: false,
+                        scales: {
+                            x: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(255,255,255,0.05)' } },
+                            y: { beginAtZero: true, ticks: { color: '#94a3b8', stepSize: 1 }, grid: { color: 'rgba(255,255,255,0.05)' } }
+                        },
+                        plugins: { legend: { labels: { color: '#94a3b8' } } }
+                    }
+                });
+            } else {
+                const statusMap = {};
+                tickets.forEach(t => { statusMap[t.status] = (statusMap[t.status] || 0) + 1; });
+
+                main.innerHTML = `
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+                        <div>
+                            <h1 class="text-3xl font-bold text-white tracking-tight">My Security Overview</h1>
+                            <p class="text-sm text-gray-400 mt-1">Welcome back, <span class="text-white font-medium">${CyberRiskStore.escapeHtml(user.name)}</span></p>
+                        </div>
+                        <a href="ticket-management.html" class="btn-primary">+ New Report</a>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5 mb-8">
+                        <div class="metric-card"><span class="metric-label">My Tickets</span><p class="metric-value text-white mt-2">${total}</p></div>
+                        <div class="metric-card"><span class="metric-label">Open Issues</span><p class="metric-value text-yellow-400 mt-2">${open}</p></div>
+                        <div class="metric-card"><span class="metric-label">Urgent</span><p class="metric-value text-red-400 mt-2">${urgent}</p></div>
+                        <div class="metric-card"><span class="metric-label">Resolved</span><p class="metric-value text-green-400 mt-2">${fourth}</p></div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                        <div class="glass-card p-5"><h3 class="text-sm font-semibold text-gray-400 mb-4">My Severity Distribution</h3><div class="h-64"><canvas id="sevChart"></canvas></div></div>
+                        <div class="glass-card p-5"><h3 class="text-sm font-semibold text-gray-400 mb-4">My Tickets by Status</h3><div class="h-64"><canvas id="statusChart"></canvas></div></div>
+                    </div>
+                `;
+
+                new Chart(document.getElementById('sevChart').getContext('2d'), {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Urgent', 'High', 'Normal', 'Low'],
+                        datasets: [{ data: [sevCounts.URGENT, sevCounts.HIGH, sevCounts.NORMAL, sevCounts.LOW], backgroundColor: ['#ef4444', '#f97316', '#22d3ee', '#4ade80'] }]
+                    },
+                    options: { maintainAspectRatio: false, cutout: '70%', plugins: { legend: { labels: { color: '#94a3b8' } } } }
+                });
+
+                new Chart(document.getElementById('statusChart').getContext('2d'), {
+                    type: 'bar',
+                    data: {
+                        labels: Object.keys(statusMap).map(s => s.replace('_', ' ')),
+                        datasets: [{ label: 'Tickets', data: Object.values(statusMap), backgroundColor: 'rgba(34, 211, 238, 0.5)', borderColor: '#22d3ee', borderWidth: 1 }]
+                    },
+                    options: {
+                        maintainAspectRatio: false,
+                        scales: {
+                            x: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(255,255,255,0.05)' } },
+                            y: { beginAtZero: true, ticks: { color: '#94a3b8', stepSize: 1 }, grid: { color: 'rgba(255,255,255,0.05)' } }
+                        },
+                        plugins: { legend: { labels: { color: '#94a3b8' } } }
+                    }
+                });
+            }
+        }
+    </script>
+</body>
+</html>
