@@ -197,7 +197,7 @@
                 return;
             }
 
-            if (urlParams.get('confirmed') === '1') {
+            if (urlParams.get('confirmed') === '1' || hashParams.get('type') === 'signup') {
                 showError('Email confirmed successfully! You can now sign in.', true);
             }
         })();

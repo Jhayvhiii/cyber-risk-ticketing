@@ -186,7 +186,7 @@ const CyberRiskStore = (() => {
         const redirectBase = window.location.origin && window.location.origin !== 'null'
             ? window.location.origin
             : '';
-        const emailRedirectTo = redirectBase ? `${redirectBase}/login.html?confirmed=1` : undefined;
+        const emailRedirectTo = redirectBase ? `${redirectBase}/login.html` : undefined;
 
         const { data, error } = await db().auth.signUp({
             email: email.trim().toLowerCase(),
