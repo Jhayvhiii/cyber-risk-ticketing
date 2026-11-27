@@ -2,7 +2,6 @@
   "name": "cyber-risk-ticketing",
   "version": "1.0.0",
   "description": "CyberRisk TMS - Philippine Cyber Risk & Compliance Ticketing Management System (HTML/CSS/JS + Node.js)",
-  "main": "server.js",
   "scripts": {
     "start": "node server.js"
   },
