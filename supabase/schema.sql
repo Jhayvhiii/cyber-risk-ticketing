@@ -291,6 +291,20 @@ CREATE POLICY "Admins can update settings"
     USING (public.is_admin());
 
 -- ============================================================================
+-- GRANTS FOR SUPABASE authenticated / anon ROLES (Required for API access)
+-- ============================================================================
+GRANT USAGE ON SCHEMA public TO anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.profiles TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.tickets TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.comments TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.activities TO authenticated;
+GRANT SELECT, UPDATE ON TABLE public.settings TO authenticated;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO authenticated;
+GRANT EXECUTE ON FUNCTION public.is_admin() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_my_role() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_my_status() TO authenticated;
+
+-- ============================================================================
 -- BACKFILL: Create missing profiles for any users already in auth.users
 -- ============================================================================
 INSERT INTO public.profiles (id, name, email, role, department, company, region)
