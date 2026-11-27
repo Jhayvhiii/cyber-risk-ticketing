@@ -1,26 +1,27 @@
 /**
- * CyberRisk TMS - Shared Header & Sidebar Layout Renderer
- * Replaces includes/header.php and includes/sidebar.php
+ * CyberRisk TMS - Shared Header & Sidebar Layout Renderer (Async for Supabase)
  */
 
 const CyberRiskLayout = (() => {
-    function render(activeKey) {
-        const user = CyberRiskStore.getCurrentUser();
+    async function render(activeKey, currentUser) {
+        const user = currentUser || await CyberRiskStore.getCurrentUser();
         if (!user) return;
 
         const base = CyberRiskStore.getBasePath();
         const isAdmin = user.role === 'ADMIN';
-        const settings = CyberRiskStore.getSettings();
+        const settings = await CyberRiskStore.getSettings();
         const initials = (user.name || 'U').substring(0, 2).toUpperCase();
 
-        // Recent notifications for Admin
         let showDot = false;
         let notifs = [];
         if (isAdmin) {
+            const [tickets, activities] = await Promise.all([
+                CyberRiskStore.getTickets(),
+                CyberRiskStore.getActivities(5)
+            ]);
             const cutoff = Date.now() - 24 * 3600 * 1000;
-            const recentTickets = CyberRiskStore.getTickets().filter(t => new Date(t.created_at).getTime() >= cutoff);
-            showDot = recentTickets.length > 0;
-            notifs = CyberRiskStore.getActivities(5);
+            showDot = tickets.some(t => new Date(t.created_at).getTime() >= cutoff);
+            notifs = activities;
         }
 
         const notifItemsHtml = notifs.length
@@ -54,7 +55,6 @@ const CyberRiskLayout = (() => {
                     </div>
 
                     <div class="flex items-center gap-5">
-                        <!-- Notification Bell -->
                         <div class="relative">
                             <button id="notifBellBtn" type="button" class="relative text-gray-400 hover:text-white transition-colors">
                                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -76,7 +76,6 @@ const CyberRiskLayout = (() => {
                             </div>
                         </div>
 
-                        <!-- User Profile Link -->
                         <a href="${base}profile.html" class="flex items-center gap-3 hover:bg-white/5 p-1 pr-2 rounded-lg transition-colors cursor-pointer" title="View Profile">
                             <div class="w-9 h-9 rounded-full bg-gradient-to-br from-blue-500 to-purple-500 flex items-center justify-center shadow-lg shadow-blue-500/20">
                                 <span class="text-sm font-bold text-white">${CyberRiskStore.escapeHtml(initials)}</span>

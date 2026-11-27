@@ -20,9 +20,9 @@
                     <h1 class="text-2xl font-bold text-white">System Settings</h1>
                     <p class="text-sm text-gray-500 mt-1">Configure your CyberRisk TMS system settings</p>
                 </div>
-                <button type="button" id="resetDemoBtn" class="px-4 py-2 rounded-lg border border-red-500/30 text-red-400 hover:bg-red-500/10 text-sm font-medium transition-colors">
-                    Reset Demo Data
-                </button>
+                <span class="px-3 py-1.5 rounded-lg bg-green-500/10 border border-green-500/30 text-green-400 text-xs font-mono">
+                    ● Connected to Supabase
+                </span>
             </div>
 
             <div id="alertBox" class="hidden mb-4 p-3 rounded-lg toast-success text-sm"></div>
@@ -100,12 +100,12 @@
                             <p class="text-white font-mono">HTML5 / Tailwind CSS / JavaScript (ES6+)</p>
                         </div>
                         <div>
-                            <p class="text-gray-500">Storage Engine</p>
-                            <p class="text-white font-mono">Browser LocalStorage</p>
+                            <p class="text-gray-500">Database & Auth</p>
+                            <p class="text-white font-mono">Supabase (PostgreSQL + RLS)</p>
                         </div>
                         <div>
-                            <p class="text-gray-500">Runtime Mode</p>
-                            <p class="text-white font-mono">Client-Side Web App (No Server Required)</p>
+                            <p class="text-gray-500">Deployment</p>
+                            <p class="text-white font-mono">Vercel Static / Localhost Node.js</p>
                         </div>
                         <div>
                             <p class="text-gray-500">System Status</p>
@@ -117,61 +117,67 @@
         </main>
     </div>
 
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="../assets/js/supabase-config.js"></script>
     <script src="../assets/js/store.js"></script>
     <script src="../assets/js/layout.js"></script>
     <script src="../assets/js/dashboard.js"></script>
     <script>
-        const currentUser = CyberRiskStore.requireAdmin();
+        let currentUser = null;
 
-        function showSuccess(msg) {
+        function showAlert(msg, ok = true) {
             const box = document.getElementById('alertBox');
             box.textContent = msg;
+            box.className = `mb-4 p-3 rounded-lg text-sm ${ok ? 'toast-success' : 'toast-error'}`;
             box.classList.remove('hidden');
         }
 
-        function loadSettings() {
-            const s = CyberRiskStore.getSettings();
+        async function loadSettings() {
+            const s = await CyberRiskStore.getSettings();
             document.getElementById('site_name').value = s.site_name || 'CyberRisk TMS';
             document.getElementById('site_description').value = s.site_description || '';
             document.getElementById('default_role').value = s.default_role || 'USER';
             document.getElementById('sla_hours').value = s.sla_hours || 72;
             document.getElementById('compliance_framework').value = s.compliance_framework || 'DPA';
-            document.getElementById('maintenance_mode').checked = s.maintenance_mode === 'on';
+            document.getElementById('maintenance_mode').checked = Boolean(s.maintenance_mode);
         }
 
-        if (currentUser) {
-            CyberRiskLayout.render('settings');
-            loadSettings();
+        (async () => {
+            currentUser = await CyberRiskStore.requireAdmin();
+            if (!currentUser) return;
 
-            document.getElementById('generalSettingsForm').addEventListener('submit', e => {
+            await CyberRiskLayout.render('settings', currentUser);
+            await loadSettings();
+
+            document.getElementById('generalSettingsForm').addEventListener('submit', async e => {
                 e.preventDefault();
-                CyberRiskStore.updateSettings({
+                const res = await CyberRiskStore.updateSettings({
                     site_name: document.getElementById('site_name').value.trim() || 'CyberRisk TMS',
                     site_description: document.getElementById('site_description').value.trim()
                 }, currentUser.id);
-                CyberRiskLayout.render('settings');
-                showSuccess('General settings updated successfully!');
+                if (res.ok) {
+                    await CyberRiskLayout.render('settings', currentUser);
+                    showAlert('General settings updated successfully!', true);
+                } else {
+                    showAlert(res.error || 'Failed to update settings', false);
+                }
             });
 
-            document.getElementById('systemSettingsForm').addEventListener('submit', e => {
+            document.getElementById('systemSettingsForm').addEventListener('submit', async e => {
                 e.preventDefault();
-                CyberRiskStore.updateSettings({
+                const res = await CyberRiskStore.updateSettings({
                     default_role: document.getElementById('default_role').value,
                     sla_hours: Number(document.getElementById('sla_hours').value) || 72,
                     compliance_framework: document.getElementById('compliance_framework').value,
-                    maintenance_mode: document.getElementById('maintenance_mode').checked ? 'on' : 'off'
+                    maintenance_mode: document.getElementById('maintenance_mode').checked
                 }, currentUser.id);
-                showSuccess('System settings updated successfully!');
-            });
-
-            document.getElementById('resetDemoBtn').addEventListener('click', () => {
-                if (confirm('Reset all users, tickets, comments, and logs back to the default demo data?')) {
-                    CyberRiskStore.resetDemoData();
-                    loadSettings();
-                    showSuccess('Demo data has been reset to defaults.');
+                if (res.ok) {
+                    showAlert('System settings updated successfully!', true);
+                } else {
+                    showAlert(res.error || 'Failed to update settings', false);
                 }
             });
-        }
+        })();
     </script>
 </body>
 </html>

@@ -18,19 +18,23 @@
         <main id="dashboardMain" class="flex-1 p-8 overflow-y-auto animate-fade-in" style="max-height: calc(100vh - 64px);"></main>
     </div>
 
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="assets/js/supabase-config.js"></script>
     <script src="assets/js/store.js"></script>
     <script src="assets/js/layout.js"></script>
     <script src="assets/js/dashboard.js"></script>
     <script>
-        const currentUser = CyberRiskStore.requireLogin();
-        if (currentUser) {
-            CyberRiskLayout.render('dashboard');
-            renderDashboard(currentUser);
-        }
+        (async () => {
+            const currentUser = await CyberRiskStore.requireLogin();
+            if (currentUser) {
+                await CyberRiskLayout.render('dashboard', currentUser);
+                await renderDashboard(currentUser);
+            }
+        })();
 
-        function renderDashboard(user) {
+        async function renderDashboard(user) {
             const isAdmin = user.role === 'ADMIN';
-            const allTickets = CyberRiskStore.getTickets();
+            const allTickets = await CyberRiskStore.getTickets();
             const tickets = isAdmin ? allTickets : allTickets.filter(t => t.created_by === user.id);
             const main = document.getElementById('dashboardMain');
 

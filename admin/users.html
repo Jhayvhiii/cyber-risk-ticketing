@@ -50,11 +50,13 @@
         </main>
     </div>
 
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="../assets/js/supabase-config.js"></script>
     <script src="../assets/js/store.js"></script>
     <script src="../assets/js/layout.js"></script>
     <script src="../assets/js/dashboard.js"></script>
     <script>
-        const currentUser = CyberRiskStore.requireAdmin();
+        let currentUser = null;
 
         function showAlert(msg, ok = true) {
             const box = document.getElementById('alertBox');
@@ -63,20 +65,28 @@
             box.classList.remove('hidden');
         }
 
-        function handleRoleUpdate(userId) {
+        async function handleRoleUpdate(userId) {
             const sel = document.getElementById('role-' + userId);
-            CyberRiskStore.updateUserRole(userId, sel.value, currentUser.id);
-            showAlert('User role updated', true);
-            renderUsers();
+            const res = await CyberRiskStore.updateUserRole(userId, sel.value, currentUser.id);
+            if (res.ok) {
+                showAlert('User role updated', true);
+                await renderUsers();
+            } else {
+                showAlert(res.error || 'Failed to update role', false);
+            }
         }
 
-        function handleToggleStatus(userId) {
-            CyberRiskStore.toggleUserStatus(userId, currentUser.id);
-            showAlert('User status updated', true);
-            renderUsers();
+        async function handleToggleStatus(userId, currentStatus) {
+            const res = await CyberRiskStore.toggleUserStatus(userId, currentStatus, currentUser.id);
+            if (res.ok) {
+                showAlert('User status updated', true);
+                await renderUsers();
+            } else {
+                showAlert(res.error || 'Failed to update status', false);
+            }
         }
 
-        function handleDeleteUser(userId, username) {
+        async function handleDeleteUser(userId, username) {
             const ok = confirm(
                 '⚠️ WARNING: You are about to PERMANENTLY DELETE user "' + username + '".\n\n' +
                 'This will also delete:\n' +
@@ -87,23 +97,24 @@
                 'Are you sure you want to continue?'
             );
             if (!ok) return;
-            const res = CyberRiskStore.deleteUser(userId, currentUser.id);
+            const res = await CyberRiskStore.deleteUser(userId, username, currentUser.id);
             if (res.ok) {
                 showAlert(res.message, true);
-                renderUsers();
+                await renderUsers();
             } else {
                 showAlert(res.error, false);
             }
         }
 
-        function renderUsers() {
-            const users = CyberRiskStore.getUsers();
+        async function renderUsers() {
+            const users = await CyberRiskStore.getUsers();
             const tbody = document.getElementById('usersTbody');
             tbody.innerHTML = users.map(u => {
                 const isSelf = u.id === currentUser.id;
                 const initials = (u.name || 'U').substring(0, 2).toUpperCase();
                 const safeName = CyberRiskStore.escapeHtml(u.name);
-                const jsName = u.name.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+                const safeId = CyberRiskStore.escapeHtml(u.id);
+                const jsName = (u.name || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
                 return `
                     <tr class="border-b border-gray-800/50 hover:bg-gray-800/30 transition-colors">
                         <td class="px-5 py-3">
@@ -117,11 +128,11 @@
                         <td class="px-5 py-3 text-gray-400 font-mono text-xs">${CyberRiskStore.escapeHtml(u.email)}</td>
                         <td class="px-5 py-3">
                             <div class="flex items-center gap-2">
-                                <select id="role-${u.id}" class="bg-[#1a2236] border border-[#1e2d40] rounded text-xs px-2 py-1 text-white focus:outline-none focus:ring-1 focus:ring-cyan-500/50">
+                                <select id="role-${safeId}" class="bg-[#1a2236] border border-[#1e2d40] rounded text-xs px-2 py-1 text-white focus:outline-none focus:ring-1 focus:ring-cyan-500/50">
                                     <option value="USER" ${u.role === 'USER' ? 'selected' : ''}>User</option>
                                     <option value="ADMIN" ${u.role === 'ADMIN' ? 'selected' : ''}>Admin</option>
                                 </select>
-                                <button type="button" onclick="handleRoleUpdate(${u.id})" class="text-xs text-cyan-400 hover:text-cyan-300 transition-colors">Update</button>
+                                <button type="button" onclick="handleRoleUpdate('${safeId}')" class="text-xs text-cyan-400 hover:text-cyan-300 transition-colors">Update</button>
                             </div>
                         </td>
                         <td class="px-5 py-3 text-gray-400 text-xs">${CyberRiskStore.escapeHtml(u.department)}</td>
@@ -135,11 +146,11 @@
                         <td class="px-5 py-3">
                             <div class="flex items-center gap-2 flex-wrap">
                                 ${!isSelf ? `
-                                    <button type="button" onclick="handleToggleStatus(${u.id})" class="text-xs ${u.status === 'active' ? 'text-amber-400 hover:text-amber-300' : 'text-green-400 hover:text-green-300'} transition-colors">
+                                    <button type="button" onclick="handleToggleStatus('${safeId}', '${CyberRiskStore.escapeHtml(u.status)}')" class="text-xs ${u.status === 'active' ? 'text-amber-400 hover:text-amber-300' : 'text-green-400 hover:text-green-300'} transition-colors">
                                         ${u.status === 'active' ? 'Deactivate' : 'Activate'}
                                     </button>
                                     <span class="text-gray-700">|</span>
-                                    <button type="button" onclick="handleDeleteUser(${u.id}, '${jsName}')" class="text-xs text-red-400 hover:text-red-300 transition-colors font-semibold">
+                                    <button type="button" onclick="handleDeleteUser('${safeId}', '${jsName}')" class="text-xs text-red-400 hover:text-red-300 transition-colors font-semibold">
                                         Delete Permanently
                                     </button>
                                 ` : '<span class="text-xs text-yellow-400">Current user</span>'}
@@ -150,10 +161,13 @@
             }).join('');
         }
 
-        if (currentUser) {
-            CyberRiskLayout.render('users');
-            renderUsers();
-        }
+        (async () => {
+            currentUser = await CyberRiskStore.requireAdmin();
+            if (currentUser) {
+                await CyberRiskLayout.render('users', currentUser);
+                await renderUsers();
+            }
+        })();
     </script>
 </body>
 </html>

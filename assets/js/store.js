@@ -1,11 +1,17 @@
 /**
- * CyberRisk TMS - Client-side Data Store & Auth Layer (localStorage)
- * Replaces PHP sessions and MySQL database so the app runs purely in HTML/CSS/JS.
+ * CyberRisk TMS - Supabase Data Store & Auth Layer
+ * Connects all pages to Supabase Auth and PostgreSQL tables.
  */
 
 const CyberRiskStore = (() => {
-    const STORAGE_KEY = 'cyberrisk_tms_db_v1';
-    const SESSION_KEY = 'cyberrisk_tms_session_v1';
+    let cachedSettings = {
+        site_name: 'CyberRisk TMS',
+        site_description: 'Philippine Cyber Risk Management System',
+        maintenance_mode: false,
+        default_role: 'USER',
+        sla_hours: 72,
+        compliance_framework: 'DPA'
+    };
 
     const DEPARTMENTS = [
         'Government Agency',
@@ -45,224 +51,11 @@ const CyberRiskStore = (() => {
         'CAR - Cordillera Administrative Region'
     ];
 
-    function hoursAgo(h) {
-        return new Date(Date.now() - h * 3600 * 1000).toISOString();
-    }
-
-    function createSeedData() {
-        return {
-            nextIds: { users: 4, tickets: 6, comments: 4, activities: 6 },
-            users: [
-                {
-                    id: 1,
-                    name: 'Admin User',
-                    email: 'admin@cyberrisk.io',
-                    password: 'Admin@2026!',
-                    role: 'ADMIN',
-                    department: 'DICT - Department of Information and Communications Technology',
-                    company: 'CyberRisk PH HQ',
-                    region: 'NCR - National Capital Region',
-                    status: 'active',
-                    created_at: hoursAgo(240),
-                    last_login: hoursAgo(2)
-                },
-                {
-                    id: 2,
-                    name: 'Priya Sharma',
-                    email: 'user@cyberrisk.io',
-                    password: 'User@2026!',
-                    role: 'USER',
-                    department: 'Banking & Financial Services',
-                    company: 'MetroFin Corp',
-                    region: 'NCR - National Capital Region',
-                    status: 'active',
-                    created_at: hoursAgo(180),
-                    last_login: hoursAgo(5)
-                },
-                {
-                    id: 3,
-                    name: 'Jamie Reyes',
-                    email: 'jamie@cyberrisk.io',
-                    password: 'User@2026!',
-                    role: 'USER',
-                    department: 'Healthcare / Pharma',
-                    company: 'CarePlus PH',
-                    region: 'Region IV-A - CALABARZON',
-                    status: 'active',
-                    created_at: hoursAgo(120),
-                    last_login: hoursAgo(18)
-                }
-            ],
-            tickets: [
-                {
-                    id: 1,
-                    title: 'SQL Injection vulnerability in auth module',
-                    description: 'Critical SQL injection vulnerability found in login endpoint at https://portal.metrofin.ph/login (source IP 203.177.45.12) that allows authentication bypass and customer data exposure. Reference CVE-2026-1042. Immediate patch required.',
-                    severity: 'URGENT',
-                    status: 'OPEN',
-                    department: 'Banking & Financial Services',
-                    ph_compliance: 'DPA',
-                    assigned_to: null,
-                    created_by: 2,
-                    sla_breached: true,
-                    created_at: hoursAgo(80),
-                    updated_at: hoursAgo(4)
-                },
-                {
-                    id: 2,
-                    title: 'MFA enforcement required for all admin accounts',
-                    description: 'Implement multi-factor authentication across all admin accounts to prevent credential stuffing and unauthorized access.',
-                    severity: 'HIGH',
-                    status: 'IN_PROGRESS',
-                    department: 'Banking & Financial Services',
-                    ph_compliance: 'BSP',
-                    assigned_to: 1,
-                    created_by: 2,
-                    sla_breached: false,
-                    created_at: hoursAgo(30),
-                    updated_at: hoursAgo(6)
-                },
-                {
-                    id: 3,
-                    title: 'Phishing campaign targeting employee email accounts',
-                    description: 'Suspicious phishing emails reported from support-verify@fake-portal.xyz attempting credential harvesting under RA 10175.',
-                    severity: 'URGENT',
-                    status: 'OPEN',
-                    department: 'Healthcare / Pharma',
-                    ph_compliance: 'RA10175',
-                    assigned_to: null,
-                    created_by: 3,
-                    sla_breached: false,
-                    created_at: hoursAgo(12),
-                    updated_at: hoursAgo(2)
-                },
-                {
-                    id: 4,
-                    title: 'WAF rule update needed for XSS protection',
-                    description: 'Update WAF rules for new cross-site scripting threat patterns detected in the last 24 hours.',
-                    severity: 'NORMAL',
-                    status: 'IN_PROGRESS',
-                    department: 'DICT - Department of Information and Communications Technology',
-                    ph_compliance: 'DICT',
-                    assigned_to: 1,
-                    created_by: 2,
-                    sla_breached: false,
-                    created_at: hoursAgo(20),
-                    updated_at: hoursAgo(5)
-                },
-                {
-                    id: 5,
-                    title: 'SSL certificate expiring on patient portal',
-                    description: 'SSL/TLS certificate expires in 30 days. Need renewal and deployment to maintain DPA data encryption compliance.',
-                    severity: 'LOW',
-                    status: 'RESOLVED',
-                    department: 'Healthcare / Pharma',
-                    ph_compliance: 'DPA',
-                    assigned_to: 1,
-                    created_by: 3,
-                    sla_breached: false,
-                    created_at: hoursAgo(96),
-                    updated_at: hoursAgo(10)
-                }
-            ],
-            comments: [
-                {
-                    id: 1,
-                    ticket_id: 1,
-                    user_id: 2,
-                    content: 'We have temporarily enabled strict WAF rules on the login route while preparing the parameterized query fix.',
-                    created_at: hoursAgo(12)
-                },
-                {
-                    id: 2,
-                    ticket_id: 1,
-                    user_id: 1,
-                    content: 'Acknowledged. Please also prepare the 72-hour NPC breach assessment checklist under DPA 2012.',
-                    created_at: hoursAgo(8)
-                },
-                {
-                    id: 3,
-                    ticket_id: 3,
-                    user_id: 1,
-                    content: 'Domain has been blocked at the email gateway. Coordinating with NBI-CCD/PNP-ACG reporting template.',
-                    created_at: hoursAgo(3)
-                }
-            ],
-            activities: [
-                {
-                    id: 1,
-                    user_id: 2,
-                    action: 'CREATE_TICKET',
-                    details: 'Created ticket: SQL Injection vulnerability in auth module',
-                    ticket_id: 1,
-                    created_at: hoursAgo(80)
-                },
-                {
-                    id: 2,
-                    user_id: 3,
-                    action: 'CREATE_TICKET',
-                    details: 'Created ticket: Phishing campaign targeting employee email accounts',
-                    ticket_id: 3,
-                    created_at: hoursAgo(12)
-                },
-                {
-                    id: 3,
-                    user_id: 1,
-                    action: 'ADD_COMMENT',
-                    details: 'Commented on ticket #1',
-                    ticket_id: 1,
-                    created_at: hoursAgo(8)
-                },
-                {
-                    id: 4,
-                    user_id: 1,
-                    action: 'UPDATE_TICKET',
-                    details: 'Updated ticket #5 status to RESOLVED',
-                    ticket_id: 5,
-                    created_at: hoursAgo(10)
-                },
-                {
-                    id: 5,
-                    user_id: 1,
-                    action: 'LOGIN',
-                    details: 'User logged in',
-                    ticket_id: null,
-                    created_at: hoursAgo(2)
-                }
-            ],
-            settings: {
-                site_name: 'CyberRisk TMS',
-                site_description: 'Philippine Cyber Risk Management System',
-                maintenance_mode: 'off',
-                default_role: 'USER',
-                sla_hours: 72,
-                compliance_framework: 'DPA'
-            }
-        };
-    }
-
-    function getDB() {
-        try {
-            const raw = localStorage.getItem(STORAGE_KEY);
-            if (raw) {
-                return JSON.parse(raw);
-            }
-        } catch (e) {
-            console.error('Failed to read localStorage:', e);
+    function db() {
+        if (!window.supabaseClient) {
+            throw new Error('Supabase client is not initialized.');
         }
-        const seed = createSeedData();
-        saveDB(seed);
-        return seed;
-    }
-
-    function saveDB(db) {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
-    }
-
-    function resetDemoData() {
-        const seed = createSeedData();
-        saveDB(seed);
-        return seed;
+        return window.supabaseClient;
     }
 
     function getBasePath() {
@@ -273,316 +66,372 @@ const CyberRiskStore = (() => {
         return './';
     }
 
-    function getSession() {
-        try {
-            const raw = localStorage.getItem(SESSION_KEY);
-            if (!raw) return null;
-            return JSON.parse(raw);
-        } catch (e) {
+    // --- Auth & Session ---
+    async function isLoggedIn() {
+        const { data: { session } } = await db().auth.getSession();
+        return Boolean(session && session.user);
+    }
+
+    async function getCurrentUser() {
+        const { data: { session } } = await db().auth.getSession();
+        if (!session || !session.user) return null;
+
+        const { data: profile, error } = await db()
+            .from('profiles')
+            .select('*')
+            .eq('id', session.user.id)
+            .maybeSingle();
+
+        if (error) {
+            console.error('Failed to fetch profile:', error.message);
             return null;
         }
+        return profile;
     }
 
-    function setSession(user) {
-        localStorage.setItem(SESSION_KEY, JSON.stringify({
-            user_id: user.id,
-            user_name: user.name,
-            user_role: user.role,
-            user_department: user.department
-        }));
-    }
-
-    function clearSession() {
-        localStorage.removeItem(SESSION_KEY);
-    }
-
-    function isLoggedIn() {
-        const session = getSession();
-        if (!session) return false;
-        const db = getDB();
-        const user = db.users.find(u => u.id === session.user_id && u.status === 'active');
-        if (!user) {
-            clearSession();
-            return false;
-        }
-        return true;
-    }
-
-    function getCurrentUser() {
-        const session = getSession();
-        if (!session) return null;
-        const db = getDB();
-        return db.users.find(u => u.id === session.user_id) || null;
-    }
-
-    function requireLogin() {
-        if (!isLoggedIn()) {
-            window.location.href = getBasePath() + 'login.html';
-            return null;
-        }
-        return getCurrentUser();
-    }
-
-    function requireAdmin() {
-        const user = requireLogin();
-        if (!user) return null;
-        if (user.role !== 'ADMIN') {
-            window.location.href = getBasePath() + 'dashboard.html';
+    async function requireLogin() {
+        const user = await getCurrentUser();
+        if (!user || user.status !== 'active') {
+            if (user && user.status !== 'active') {
+                await db().auth.signOut();
+            }
+            window.location.replace(getBasePath() + 'login.html');
             return null;
         }
         return user;
     }
 
-    function logActivity(userId, action, details = '', ticketId = null) {
-        const db = getDB();
-        db.activities.push({
-            id: db.nextIds.activities++,
-            user_id: userId,
-            action,
-            details,
-            ticket_id: ticketId,
-            created_at: new Date().toISOString()
-        });
-        saveDB(db);
+    async function requireAdmin() {
+        const user = await requireLogin();
+        if (!user) return null;
+        if (user.role !== 'ADMIN') {
+            window.location.replace(getBasePath() + 'dashboard.html');
+            return null;
+        }
+        return user;
     }
 
-    function loginUser(email, password) {
-        const db = getDB();
-        const normalized = email.trim().toLowerCase();
-        const user = db.users.find(u => u.email.toLowerCase() === normalized && u.status === 'active');
-        if (!user || user.password !== password) {
-            return { ok: false, error: 'Invalid email or password. Please try again.' };
+    async function logActivity(userId, action, details = '', ticketId = null) {
+        try {
+            await db().from('activities').insert({
+                user_id: userId,
+                action,
+                details,
+                ticket_id: ticketId
+            });
+        } catch (e) {
+            console.warn('Activity log failed:', e);
         }
-        if (db.settings.maintenance_mode === 'on' && user.role !== 'ADMIN') {
+    }
+
+    async function loginUser(email, password) {
+        const { data, error } = await db().auth.signInWithPassword({
+            email: email.trim().toLowerCase(),
+            password
+        });
+
+        if (error || !data.user) {
+            return { ok: false, error: error?.message || 'Invalid email or password. Please try again.' };
+        }
+
+        const profile = await getCurrentUser();
+        if (!profile) {
+            await db().auth.signOut();
+            return { ok: false, error: 'Profile not found. Make sure supabase/schema.sql was executed.' };
+        }
+        if (profile.status !== 'active') {
+            await db().auth.signOut();
+            return { ok: false, error: 'Your account has been deactivated. Contact an administrator.' };
+        }
+
+        const settings = await getSettings();
+        if (settings.maintenance_mode && profile.role !== 'ADMIN') {
+            await db().auth.signOut();
             return { ok: false, error: 'System is currently in maintenance mode. Only admins can sign in.' };
         }
-        user.last_login = new Date().toISOString();
-        saveDB(db);
-        setSession(user);
-        logActivity(user.id, 'LOGIN', 'User logged in');
-        return { ok: true, user };
+
+        await db()
+            .from('profiles')
+            .update({ last_login: new Date().toISOString() })
+            .eq('id', profile.id);
+
+        await logActivity(profile.id, 'LOGIN', 'User logged in');
+        return { ok: true, user: profile };
     }
 
-    function registerUser({ name, email, password, department, company = '', region = '' }) {
-        const db = getDB();
-        const normalized = email.trim().toLowerCase();
-        if (db.users.some(u => u.email.toLowerCase() === normalized)) {
-            return { ok: false, error: 'Email already registered. Please use a different email.' };
-        }
-        const newUser = {
-            id: db.nextIds.users++,
-            name: name.trim(),
-            email: normalized,
+    async function registerUser({ name, email, password, department, company = '', region = '' }) {
+        const { data, error } = await db().auth.signUp({
+            email: email.trim().toLowerCase(),
             password,
-            role: 'USER',
-            department,
-            company: company.trim(),
-            region,
-            status: 'active',
-            created_at: new Date().toISOString(),
-            last_login: new Date().toISOString()
-        };
-        db.users.push(newUser);
-        saveDB(db);
-        setSession(newUser);
-        logActivity(newUser.id, 'REGISTER', 'New user registered as USER');
-        return { ok: true, user: newUser };
+            options: {
+                data: {
+                    name: name.trim(),
+                    department,
+                    company: company.trim(),
+                    region
+                }
+            }
+        });
+
+        if (error) {
+            return { ok: false, error: error.message };
+        }
+
+        if (!data.session) {
+            return {
+                ok: true,
+                needsConfirmation: true,
+                message: 'Account created! Please check your email to confirm your account before signing in.'
+            };
+        }
+
+        if (data.user) {
+            await logActivity(data.user.id, 'REGISTER', 'New user registered as USER');
+        }
+        return { ok: true, needsConfirmation: false, user: data.user };
     }
 
-    function logoutUser() {
-        const user = getCurrentUser();
+    async function logoutUser() {
+        const user = await getCurrentUser();
         if (user) {
-            logActivity(user.id, 'LOGOUT', 'User signed out');
+            await logActivity(user.id, 'LOGOUT', 'User signed out');
         }
-        clearSession();
+        await db().auth.signOut();
         window.location.href = getBasePath() + 'login.html';
     }
 
     // --- Tickets ---
-    function getTickets() {
-        const db = getDB();
-        const userMap = new Map(db.users.map(u => [u.id, u]));
-        return db.tickets
-            .map(t => ({
-                ...t,
-                creator_name: userMap.get(t.created_by)?.name || 'Unknown User'
-            }))
-            .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-    }
+    async function getTickets() {
+        const { data, error } = await db()
+            .from('tickets')
+            .select('*, creator:profiles!tickets_created_by_fkey(name)')
+            .order('created_at', { ascending: false });
 
-    function getTicketById(ticketId) {
-        return getTickets().find(t => t.id === Number(ticketId)) || null;
-    }
-
-    function createTicket({ title, description, severity, ph_compliance, userId, department }) {
-        const db = getDB();
-        const now = new Date().toISOString();
-        const ticket = {
-            id: db.nextIds.tickets++,
-            title: title.trim(),
-            description: description.trim(),
-            severity: severity || 'NORMAL',
-            status: 'OPEN',
-            department,
-            ph_compliance: ph_compliance || null,
-            assigned_to: null,
-            created_by: userId,
-            sla_breached: false,
-            created_at: now,
-            updated_at: now
-        };
-        db.tickets.push(ticket);
-        saveDB(db);
-        logActivity(userId, 'CREATE_TICKET', `Created ticket: ${ticket.title}`, ticket.id);
-        return ticket;
-    }
-
-    function updateTicketStatus(ticketId, status, adminUserId) {
-        const db = getDB();
-        const ticket = db.tickets.find(t => t.id === Number(ticketId));
-        if (!ticket) return false;
-        ticket.status = status;
-        ticket.updated_at = new Date().toISOString();
-        saveDB(db);
-        logActivity(adminUserId, 'UPDATE_TICKET', `Updated ticket #${ticket.id} status to ${status}`, ticket.id);
-        return true;
-    }
-
-    // --- Comments ---
-    function getCommentsByTicket(ticketId) {
-        const db = getDB();
-        const userMap = new Map(db.users.map(u => [u.id, u]));
-        return db.comments
-            .filter(c => c.ticket_id === Number(ticketId))
-            .map(c => ({
-                ...c,
-                user_name: userMap.get(c.user_id)?.name || 'Unknown User',
-                user_role: userMap.get(c.user_id)?.role || 'USER'
-            }))
-            .sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
-    }
-
-    function addComment(ticketId, userId, content) {
-        const db = getDB();
-        const comment = {
-            id: db.nextIds.comments++,
-            ticket_id: Number(ticketId),
-            user_id: userId,
-            content: content.trim(),
-            created_at: new Date().toISOString()
-        };
-        db.comments.push(comment);
-        saveDB(db);
-        logActivity(userId, 'ADD_COMMENT', `Commented on ticket #${ticketId}`, Number(ticketId));
-        return comment;
-    }
-
-    // --- Users ---
-    function getUsers() {
-        const db = getDB();
-        return [...db.users].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-    }
-
-    function updateProfile(userId, { name, department, company, region }) {
-        const db = getDB();
-        const user = db.users.find(u => u.id === userId);
-        if (!user) return { ok: false, error: 'User not found.' };
-        user.name = name.trim();
-        user.department = department;
-        user.company = (company || '').trim();
-        user.region = region || '';
-        saveDB(db);
-        setSession(user);
-        logActivity(userId, 'UPDATE_PROFILE', 'User updated their profile');
-        return { ok: true, user };
-    }
-
-    function changePassword(userId, currentPassword, newPassword) {
-        const db = getDB();
-        const user = db.users.find(u => u.id === userId);
-        if (!user) return { ok: false, error: 'User not found.' };
-        if (user.password !== currentPassword) {
-            return { ok: false, error: 'Current password is incorrect.' };
+        if (error) {
+            console.error('Error loading tickets:', error.message);
+            return [];
         }
-        if (user.password === newPassword) {
-            return { ok: false, error: 'New password must be different from the current one.' };
+        return (data || []).map(t => ({
+            ...t,
+            creator_name: t.creator?.name || 'Unknown User'
+        }));
+    }
+
+    async function getTicketById(ticketId) {
+        const { data, error } = await db()
+            .from('tickets')
+            .select('*, creator:profiles!tickets_created_by_fkey(name)')
+            .eq('id', Number(ticketId))
+            .maybeSingle();
+
+        if (error || !data) return null;
+        return {
+            ...data,
+            creator_name: data.creator?.name || 'Unknown User'
+        };
+    }
+
+    async function createTicket({ title, description, severity, ph_compliance, userId, department }) {
+        const { data, error } = await db()
+            .from('tickets')
+            .insert({
+                title: title.trim(),
+                description: description.trim(),
+                severity: severity || 'NORMAL',
+                status: 'OPEN',
+                department,
+                ph_compliance: ph_compliance || null,
+                created_by: userId
+            })
+            .select()
+            .single();
+
+        if (error) {
+            return { ok: false, error: error.message };
         }
-        user.password = newPassword;
-        saveDB(db);
-        logActivity(userId, 'CHANGE_PASSWORD', 'User changed their password');
+        await logActivity(userId, 'CREATE_TICKET', `Created ticket: ${data.title}`, data.id);
+        return { ok: true, ticket: data };
+    }
+
+    async function updateTicketStatus(ticketId, status, adminUserId) {
+        const { error } = await db()
+            .from('tickets')
+            .update({ status })
+            .eq('id', Number(ticketId));
+
+        if (error) return { ok: false, error: error.message };
+        await logActivity(adminUserId, 'UPDATE_TICKET', `Updated ticket #${ticketId} status to ${status}`, Number(ticketId));
         return { ok: true };
     }
 
-    function updateUserRole(targetUserId, role, adminUserId) {
-        const db = getDB();
-        const user = db.users.find(u => u.id === Number(targetUserId));
-        if (!user) return false;
-        user.role = role === 'ADMIN' ? 'ADMIN' : 'USER';
-        saveDB(db);
-        if (user.id === adminUserId) {
-            setSession(user);
+    // --- Comments ---
+    async function getCommentsByTicket(ticketId) {
+        const { data, error } = await db()
+            .from('comments')
+            .select('*, author:profiles!comments_user_id_fkey(name, role)')
+            .eq('ticket_id', Number(ticketId))
+            .order('created_at', { ascending: true });
+
+        if (error) {
+            console.error('Error loading comments:', error.message);
+            return [];
         }
-        logActivity(adminUserId, 'UPDATE_ROLE', `Updated role for user ID: ${user.id} to ${user.role}`);
-        return true;
+        return (data || []).map(c => ({
+            ...c,
+            user_name: c.author?.name || 'Unknown User',
+            user_role: c.author?.role || 'USER'
+        }));
     }
 
-    function toggleUserStatus(targetUserId, adminUserId) {
-        const db = getDB();
-        const user = db.users.find(u => u.id === Number(targetUserId));
-        if (!user) return false;
-        user.status = user.status === 'active' ? 'inactive' : 'active';
-        saveDB(db);
-        logActivity(adminUserId, 'TOGGLE_USER', `Toggled status for user ID: ${user.id}`);
-        return true;
+    async function addComment(ticketId, userId, content) {
+        const { data, error } = await db()
+            .from('comments')
+            .insert({
+                ticket_id: Number(ticketId),
+                user_id: userId,
+                content: content.trim()
+            })
+            .select()
+            .single();
+
+        if (error) return { ok: false, error: error.message };
+        await logActivity(userId, 'ADD_COMMENT', `Commented on ticket #${ticketId}`, Number(ticketId));
+        return { ok: true, comment: data };
     }
 
-    function deleteUser(targetUserId, adminUserId) {
-        const id = Number(targetUserId);
-        if (id === adminUserId) {
+    // --- Users / Profiles ---
+    async function getUsers() {
+        const { data, error } = await db()
+            .from('profiles')
+            .select('*')
+            .order('created_at', { ascending: false });
+
+        if (error) {
+            console.error('Error loading users:', error.message);
+            return [];
+        }
+        return data || [];
+    }
+
+    async function updateProfile(userId, { name, department, company, region }) {
+        const { data, error } = await db()
+            .from('profiles')
+            .update({
+                name: name.trim(),
+                department,
+                company: (company || '').trim(),
+                region: region || ''
+            })
+            .eq('id', userId)
+            .select()
+            .single();
+
+        if (error) return { ok: false, error: error.message };
+        await logActivity(userId, 'UPDATE_PROFILE', 'User updated their profile');
+        return { ok: true, user: data };
+    }
+
+    async function changePassword(email, userId, currentPassword, newPassword) {
+        // Verify current password first
+        const { error: signInErr } = await db().auth.signInWithPassword({
+            email,
+            password: currentPassword
+        });
+        if (signInErr) {
+            return { ok: false, error: 'Current password is incorrect.' };
+        }
+        if (currentPassword === newPassword) {
+            return { ok: false, error: 'New password must be different from the current one.' };
+        }
+        const { error } = await db().auth.updateUser({ password: newPassword });
+        if (error) return { ok: false, error: error.message };
+
+        await logActivity(userId, 'CHANGE_PASSWORD', 'User changed their password');
+        return { ok: true };
+    }
+
+    async function updateUserRole(targetUserId, role, adminUserId) {
+        const cleanRole = role === 'ADMIN' ? 'ADMIN' : 'USER';
+        const { error } = await db()
+            .from('profiles')
+            .update({ role: cleanRole })
+            .eq('id', targetUserId);
+
+        if (error) return { ok: false, error: error.message };
+        await logActivity(adminUserId, 'UPDATE_ROLE', `Updated role for user ${targetUserId} to ${cleanRole}`);
+        return { ok: true };
+    }
+
+    async function toggleUserStatus(targetUserId, currentStatus, adminUserId) {
+        const nextStatus = currentStatus === 'active' ? 'inactive' : 'active';
+        const { error } = await db()
+            .from('profiles')
+            .update({ status: nextStatus })
+            .eq('id', targetUserId);
+
+        if (error) return { ok: false, error: error.message };
+        await logActivity(adminUserId, 'TOGGLE_USER', `Set user ${targetUserId} status to ${nextStatus}`);
+        return { ok: true };
+    }
+
+    async function deleteUser(targetUserId, targetName, adminUserId) {
+        if (targetUserId === adminUserId) {
             return { ok: false, error: 'Cannot delete your own account' };
         }
-        const db = getDB();
-        const user = db.users.find(u => u.id === id);
-        if (!user) return { ok: false, error: 'User not found' };
+        const { error } = await db()
+            .from('profiles')
+            .delete()
+            .eq('id', targetUserId);
 
-        db.activities = db.activities.filter(a => a.user_id !== id);
-        db.tickets.forEach(t => {
-            if (t.assigned_to === id) t.assigned_to = null;
-        });
-        const deletedTicketIds = new Set(db.tickets.filter(t => t.created_by === id).map(t => t.id));
-        db.comments = db.comments.filter(c => c.user_id !== id && !deletedTicketIds.has(c.ticket_id));
-        db.tickets = db.tickets.filter(t => t.created_by !== id);
-        db.users = db.users.filter(u => u.id !== id);
-        saveDB(db);
-
-        logActivity(adminUserId, 'DELETE_USER', `Permanently deleted user: ${user.name} (ID: ${id})`);
-        return { ok: true, message: `User '${user.name}' has been permanently deleted.` };
+        if (error) return { ok: false, error: error.message };
+        await logActivity(adminUserId, 'DELETE_USER', `Permanently deleted user: ${targetName}`);
+        return { ok: true, message: `User '${targetName}' has been permanently deleted.` };
     }
 
     // --- Activities ---
-    function getActivities(limit = 100) {
-        const db = getDB();
-        const userMap = new Map(db.users.map(u => [u.id, u]));
-        return db.activities
-            .map(a => ({
-                ...a,
-                user_name: userMap.get(a.user_id)?.name || 'Unknown User'
-            }))
-            .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
-            .slice(0, limit);
+    async function getActivities(limit = 100) {
+        const { data, error } = await db()
+            .from('activities')
+            .select('*, actor:profiles!activities_user_id_fkey(name)')
+            .order('created_at', { ascending: false })
+            .limit(limit);
+
+        if (error) {
+            console.error('Error loading activities:', error.message);
+            return [];
+        }
+        return (data || []).map(a => ({
+            ...a,
+            user_name: a.actor?.name || 'Unknown User'
+        }));
     }
 
     // --- Settings ---
-    function getSettings() {
-        return { ...getDB().settings };
+    async function getSettings() {
+        const { data, error } = await db()
+            .from('settings')
+            .select('*')
+            .eq('id', 1)
+            .maybeSingle();
+
+        if (!error && data) {
+            cachedSettings = data;
+        }
+        return { ...cachedSettings };
     }
 
-    function updateSettings(partial, adminUserId) {
-        const db = getDB();
-        db.settings = { ...db.settings, ...partial };
-        saveDB(db);
-        logActivity(adminUserId, 'UPDATE_SETTINGS', 'System settings updated');
-        return db.settings;
+    async function updateSettings(partial, adminUserId) {
+        const { data, error } = await db()
+            .from('settings')
+            .update(partial)
+            .eq('id', 1)
+            .select()
+            .single();
+
+        if (error) return { ok: false, error: error.message };
+        cachedSettings = data;
+        await logActivity(adminUserId, 'UPDATE_SETTINGS', 'System settings updated');
+        return { ok: true, settings: data };
     }
 
     // --- Helpers ---
@@ -631,11 +480,11 @@ const CyberRiskStore = (() => {
         return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
     }
 
-    function getSlaStatus(createdAt, status) {
+    function getSlaStatus(createdAt, status, slaHoursOverride) {
         if (status === 'RESOLVED' || status === 'CLOSED') {
             return { label: 'Completed', color: 'text-green-400', bg: 'bg-green-500/10' };
         }
-        const slaHours = Number(getSettings().sla_hours) || 72;
+        const slaHours = Number(slaHoursOverride ?? cachedSettings.sla_hours) || 72;
         const createdMs = new Date(createdAt).getTime();
         const deadlineMs = createdMs + slaHours * 3600 * 1000;
         const nowMs = Date.now();
@@ -674,8 +523,6 @@ const CyberRiskStore = (() => {
     return {
         DEPARTMENTS,
         REGIONS,
-        getDB,
-        resetDemoData,
         getBasePath,
         isLoggedIn,
         getCurrentUser,

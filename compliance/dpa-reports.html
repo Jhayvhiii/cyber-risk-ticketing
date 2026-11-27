@@ -74,15 +74,19 @@
         </main>
     </div>
 
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="../assets/js/supabase-config.js"></script>
     <script src="../assets/js/store.js"></script>
     <script src="../assets/js/layout.js"></script>
     <script src="../assets/js/dashboard.js"></script>
     <script>
-        const currentUser = CyberRiskStore.requireAdmin();
+        (async () => {
+            const currentUser = await CyberRiskStore.requireAdmin();
+            if (!currentUser) return;
 
-        if (currentUser) {
-            CyberRiskLayout.render('dpa');
-            const tickets = CyberRiskStore.getTickets().filter(t => t.ph_compliance === 'DPA');
+            await CyberRiskLayout.render('dpa', currentUser);
+            const allTickets = await CyberRiskStore.getTickets();
+            const tickets = allTickets.filter(t => t.ph_compliance === 'DPA');
 
             document.getElementById('trackingCount').textContent = `Tracking ${tickets.length} DPA-related tickets`;
             document.getElementById('statTotal').textContent = tickets.length;
@@ -122,7 +126,7 @@
                     ])
                 );
             });
-        }
+        })();
     </script>
 </body>
 </html>

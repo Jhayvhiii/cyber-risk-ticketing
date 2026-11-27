@@ -17,28 +17,33 @@
         <main id="detailsMain" class="flex-1 p-6 lg:p-8 animate-fade-in"></main>
     </div>
 
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="assets/js/supabase-config.js"></script>
     <script src="assets/js/store.js"></script>
     <script src="assets/js/layout.js"></script>
     <script src="assets/js/dashboard.js"></script>
     <script>
-        const currentUser = CyberRiskStore.requireLogin();
+        let currentUser = null;
         const params = new URLSearchParams(window.location.search);
         const ticketId = Number(params.get('id'));
 
-        if (currentUser) {
-            CyberRiskLayout.render('tickets');
-            const isAdmin = currentUser.role === 'ADMIN';
-            const ticket = ticketId ? CyberRiskStore.getTicketById(ticketId) : null;
+        (async () => {
+            currentUser = await CyberRiskStore.requireLogin();
+            if (!currentUser) return;
+            await CyberRiskLayout.render('tickets', currentUser);
 
-            if (!ticket || (!isAdmin && ticket.created_by !== currentUser.id)) {
+            const isAdmin = currentUser.role === 'ADMIN';
+            const ticket = ticketId ? await CyberRiskStore.getTicketById(ticketId) : null;
+
+            if (!ticket || (!isAdmin && ticket.created_by !== currentUser.id && ticket.assigned_to !== currentUser.id)) {
                 window.location.replace('ticket-management.html');
             } else {
-                renderTicketDetails(ticket);
+                await renderTicketDetails(ticket);
             }
-        }
+        })();
 
-        function renderComments(tId) {
-            const comments = CyberRiskStore.getCommentsByTicket(tId);
+        async function renderComments(tId) {
+            const comments = await CyberRiskStore.getCommentsByTicket(tId);
             document.getElementById('commentCount').textContent = comments.length;
             const list = document.getElementById('commentsList');
             if (!comments.length) {
@@ -65,7 +70,7 @@
             }).join('');
         }
 
-        function renderTicketDetails(ticket) {
+        async function renderTicketDetails(ticket) {
             const main = document.getElementById('detailsMain');
             main.innerHTML = `
                 <div class="mb-6">
@@ -126,16 +131,18 @@
                 </div>
             `;
 
-            renderComments(ticket.id);
+            await renderComments(ticket.id);
 
-            document.getElementById('commentForm').addEventListener('submit', e => {
+            document.getElementById('commentForm').addEventListener('submit', async e => {
                 e.preventDefault();
                 const input = document.getElementById('commentInput');
                 const content = input.value.trim();
                 if (!content) return;
-                CyberRiskStore.addComment(ticket.id, currentUser.id, content);
-                input.value = '';
-                renderComments(ticket.id);
+                const res = await CyberRiskStore.addComment(ticket.id, currentUser.id, content);
+                if (res.ok) {
+                    input.value = '';
+                    await renderComments(ticket.id);
+                }
             });
         }
     </script>

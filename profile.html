@@ -130,11 +130,13 @@
         </main>
     </div>
 
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="assets/js/supabase-config.js"></script>
     <script src="assets/js/store.js"></script>
     <script src="assets/js/layout.js"></script>
     <script src="assets/js/dashboard.js"></script>
     <script>
-        let currentUser = CyberRiskStore.requireLogin();
+        let currentUser = null;
 
         function showToast(elId, msg, ok = true) {
             const el = document.getElementById(elId);
@@ -163,8 +165,11 @@
             document.getElementById('infoLastLogin').textContent = user.last_login ? CyberRiskStore.formatDate(user.last_login, true) : 'First login';
         }
 
-        if (currentUser) {
-            CyberRiskLayout.render('profile');
+        (async () => {
+            currentUser = await CyberRiskStore.requireLogin();
+            if (!currentUser) return;
+
+            await CyberRiskLayout.render('profile', currentUser);
 
             const deptSel = document.getElementById('inputDepartment');
             CyberRiskStore.DEPARTMENTS.forEach(d => {
@@ -183,7 +188,7 @@
 
             populateProfile(currentUser);
 
-            document.getElementById('profileForm').addEventListener('submit', e => {
+            document.getElementById('profileForm').addEventListener('submit', async e => {
                 e.preventDefault();
                 const name = document.getElementById('inputName').value.trim();
                 const department = document.getElementById('inputDepartment').value;
@@ -194,18 +199,18 @@
                     showToast('profileAlert', 'Name and Department are required.', false);
                     return;
                 }
-                const res = CyberRiskStore.updateProfile(currentUser.id, { name, department, company, region });
+                const res = await CyberRiskStore.updateProfile(currentUser.id, { name, department, company, region });
                 if (res.ok) {
                     currentUser = res.user;
                     populateProfile(currentUser);
-                    CyberRiskLayout.render('profile');
+                    await CyberRiskLayout.render('profile', currentUser);
                     showToast('profileAlert', 'Profile updated successfully.', true);
                 } else {
                     showToast('profileAlert', res.error, false);
                 }
             });
 
-            document.getElementById('passwordForm').addEventListener('submit', e => {
+            document.getElementById('passwordForm').addEventListener('submit', async e => {
                 e.preventDefault();
                 const current = document.getElementById('currentPassword').value;
                 const next = document.getElementById('newPassword').value;
@@ -232,7 +237,7 @@
                     return;
                 }
 
-                const res = CyberRiskStore.changePassword(currentUser.id, current, next);
+                const res = await CyberRiskStore.changePassword(currentUser.email, currentUser.id, current, next);
                 if (res.ok) {
                     e.target.reset();
                     showToast('pwAlert', 'Password changed successfully.', true);
@@ -240,7 +245,7 @@
                     showToast('pwAlert', res.error, false);
                 }
             });
-        }
+        })();
     </script>
 </body>
 </html>

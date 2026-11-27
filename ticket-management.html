@@ -142,12 +142,15 @@
         </div>
     </div>
 
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="assets/js/supabase-config.js"></script>
     <script src="assets/js/store.js"></script>
     <script src="assets/js/layout.js"></script>
     <script src="assets/js/dashboard.js"></script>
     <script>
-        const currentUser = CyberRiskStore.requireLogin();
-        const isAdmin = currentUser ? currentUser.role === 'ADMIN' : false;
+        let currentUser = null;
+        let isAdmin = false;
+        let cachedTickets = [];
 
         function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
         function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
@@ -166,6 +169,11 @@
             box.classList.remove('hidden');
         }
 
+        async function refreshTickets() {
+            cachedTickets = await CyberRiskStore.getTickets();
+            renderTickets();
+        }
+
         function renderTickets() {
             const search = document.getElementById('searchInput').value.trim().toLowerCase();
             const status = document.getElementById('statusFilter').value;
@@ -178,7 +186,7 @@
                 clearBtn.classList.add('hidden');
             }
 
-            let tickets = CyberRiskStore.getTickets();
+            let tickets = [...cachedTickets];
             if (!isAdmin) {
                 tickets = tickets.filter(t => t.created_by === currentUser.id || t.assigned_to === currentUser.id);
             }
@@ -241,8 +249,12 @@
             }).join('');
         }
 
-        if (currentUser) {
-            CyberRiskLayout.render('tickets');
+        (async () => {
+            currentUser = await CyberRiskStore.requireLogin();
+            if (!currentUser) return;
+            isAdmin = currentUser.role === 'ADMIN';
+
+            await CyberRiskLayout.render('tickets', currentUser);
             document.title = (isAdmin ? 'Manage Tickets' : 'My Tickets') + ' - CyberRisk TMS';
             document.getElementById('pageTitle').textContent = isAdmin ? 'Manage Tickets' : 'My Tickets';
             document.getElementById('pageSubtitle').textContent = isAdmin
@@ -287,7 +299,7 @@
                 renderTickets();
             });
 
-            document.getElementById('createTicketForm').addEventListener('submit', e => {
+            document.getElementById('createTicketForm').addEventListener('submit', async e => {
                 e.preventDefault();
                 const title = document.getElementById('title').value.trim();
                 const description = document.getElementById('description').value.trim();
@@ -297,7 +309,7 @@
                     showAlert('Title is required', 'error');
                     return;
                 }
-                CyberRiskStore.createTicket({
+                const res = await CyberRiskStore.createTicket({
                     title,
                     description,
                     severity,
@@ -305,20 +317,28 @@
                     userId: currentUser.id,
                     department: currentUser.department
                 });
-                e.target.reset();
-                closeModal('createModal');
-                showAlert('Ticket created successfully', 'success');
-                renderTickets();
+                if (res.ok) {
+                    e.target.reset();
+                    closeModal('createModal');
+                    showAlert('Ticket created successfully', 'success');
+                    await refreshTickets();
+                } else {
+                    showAlert(res.error || 'Failed to create ticket', 'error');
+                }
             });
 
-            document.getElementById('updateStatusForm').addEventListener('submit', e => {
+            document.getElementById('updateStatusForm').addEventListener('submit', async e => {
                 e.preventDefault();
                 const ticketId = Number(document.getElementById('update_ticket_id').value);
                 const status = document.getElementById('update_status').value;
-                CyberRiskStore.updateTicketStatus(ticketId, status, currentUser.id);
-                closeModal('updateModal');
-                showAlert('Ticket status updated successfully', 'success');
-                renderTickets();
+                const res = await CyberRiskStore.updateTicketStatus(ticketId, status, currentUser.id);
+                if (res.ok) {
+                    closeModal('updateModal');
+                    showAlert('Ticket status updated successfully', 'success');
+                    await refreshTickets();
+                } else {
+                    showAlert(res.error || 'Failed to update status', 'error');
+                }
             });
 
             document.addEventListener('keydown', e => {
@@ -328,8 +348,8 @@
                 }
             });
 
-            renderTickets();
-        }
+            await refreshTickets();
+        })();
     </script>
 </body>
 </html>
