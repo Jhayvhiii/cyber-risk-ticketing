@@ -66,15 +66,18 @@ const CyberRiskStore = (() => {
         return './';
     }
 
+    let lastProfileError = '';
+
     // --- Auth & Session ---
     async function isLoggedIn() {
-        const { data: { session } } = await db().auth.getSession();
-        return Boolean(session && session.user);
+        const user = await getCurrentUser();
+        return Boolean(user && user.status === 'active');
     }
 
     async function getCurrentUser() {
-        const { data: { session } } = await db().auth.getSession();
-        if (!session || !session.user) return null;
+        lastProfileError = '';
+        const { data: { session }, error: sessErr } = await db().auth.getSession();
+        if (sessErr || !session || !session.user) return null;
 
         const { data: profile, error } = await db()
             .from('profiles')
@@ -83,6 +86,7 @@ const CyberRiskStore = (() => {
             .maybeSingle();
 
         if (error) {
+            lastProfileError = error.message;
             console.error('Failed to fetch profile:', error.message);
             return null;
         }
@@ -106,6 +110,7 @@ const CyberRiskStore = (() => {
             .maybeSingle();
 
         if (insertErr) {
+            lastProfileError = insertErr.message;
             console.error('Failed to auto-create profile:', insertErr.message);
             return null;
         }
@@ -115,9 +120,7 @@ const CyberRiskStore = (() => {
     async function requireLogin() {
         const user = await getCurrentUser();
         if (!user || user.status !== 'active') {
-            if (user && user.status !== 'active') {
-                await db().auth.signOut();
-            }
+            await db().auth.signOut().catch(() => {});
             window.location.replace(getBasePath() + 'login.html');
             return null;
         }
@@ -148,38 +151,46 @@ const CyberRiskStore = (() => {
     }
 
     async function loginUser(email, password) {
-        const { data, error } = await db().auth.signInWithPassword({
-            email: email.trim().toLowerCase(),
-            password
-        });
+        try {
+            const { data, error } = await db().auth.signInWithPassword({
+                email: email.trim().toLowerCase(),
+                password
+            });
 
-        if (error || !data.user) {
-            return { ok: false, error: error?.message || 'Invalid email or password. Please try again.' };
+            if (error || !data.user) {
+                return { ok: false, error: error?.message || 'Invalid email or password. Please try again.' };
+            }
+
+            const profile = await getCurrentUser();
+            if (!profile) {
+                await db().auth.signOut().catch(() => {});
+                const detail = lastProfileError ? ` (${lastProfileError})` : '';
+                return { ok: false, error: `Profile not found${detail}. Make sure supabase/schema.sql was executed.` };
+            }
+            if (profile.status !== 'active') {
+                await db().auth.signOut().catch(() => {});
+                return { ok: false, error: 'Your account has been deactivated. Contact an administrator.' };
+            }
+
+            const settings = await getSettings();
+            if (settings.maintenance_mode && profile.role !== 'ADMIN') {
+                await db().auth.signOut().catch(() => {});
+                return { ok: false, error: 'System is currently in maintenance mode. Only admins can sign in.' };
+            }
+
+            // Non-blocking last_login update & activity log
+            db().from('profiles')
+                .update({ last_login: new Date().toISOString() })
+                .eq('id', profile.id)
+                .then(() => {})
+                .catch(() => {});
+
+            await logActivity(profile.id, 'LOGIN', 'User logged in');
+            return { ok: true, user: profile };
+        } catch (err) {
+            console.error('Login error:', err);
+            return { ok: false, error: err?.message || 'Unexpected login error. Please try again.' };
         }
-
-        const profile = await getCurrentUser();
-        if (!profile) {
-            await db().auth.signOut();
-            return { ok: false, error: 'Profile not found. Make sure supabase/schema.sql was executed.' };
-        }
-        if (profile.status !== 'active') {
-            await db().auth.signOut();
-            return { ok: false, error: 'Your account has been deactivated. Contact an administrator.' };
-        }
-
-        const settings = await getSettings();
-        if (settings.maintenance_mode && profile.role !== 'ADMIN') {
-            await db().auth.signOut();
-            return { ok: false, error: 'System is currently in maintenance mode. Only admins can sign in.' };
-        }
-
-        await db()
-            .from('profiles')
-            .update({ last_login: new Date().toISOString() })
-            .eq('id', profile.id);
-
-        await logActivity(profile.id, 'LOGIN', 'User logged in');
-        return { ok: true, user: profile };
     }
 
     async function registerUser({ name, email, password, department, company = '', region = '' }) {

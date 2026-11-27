@@ -171,14 +171,34 @@ CREATE POLICY "Users can insert own profile"
     ON public.profiles FOR INSERT
     WITH CHECK (auth.uid() = id AND role = 'USER');
 
+CREATE OR REPLACE FUNCTION public.get_my_role()
+RETURNS TEXT
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+    SELECT role FROM public.profiles WHERE id = auth.uid();
+$$;
+
+CREATE OR REPLACE FUNCTION public.get_my_status()
+RETURNS TEXT
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+    SELECT status FROM public.profiles WHERE id = auth.uid();
+$$;
+
 DROP POLICY IF EXISTS "Users can update own profile (no role escalation)" ON public.profiles;
 CREATE POLICY "Users can update own profile (no role escalation)"
     ON public.profiles FOR UPDATE
     USING (auth.uid() = id)
     WITH CHECK (
         auth.uid() = id
-        AND role = (SELECT role FROM public.profiles WHERE id = auth.uid())
-        AND status = (SELECT status FROM public.profiles WHERE id = auth.uid())
+        AND role = public.get_my_role()
+        AND status = public.get_my_status()
     );
 
 DROP POLICY IF EXISTS "Admins can update any profile" ON public.profiles;
