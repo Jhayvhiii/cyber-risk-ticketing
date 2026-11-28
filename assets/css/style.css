@@ -1,5 +1,6 @@
 /* CyberRisk TMS - Modern Dark Cybersecurity UI */
 :root {
+    color-scheme: dark;
     --bg-primary: #070b14;
     --bg-surface: #0f172a;
     --bg-card: #111827;
@@ -7,6 +8,20 @@
     --border-subtle: rgba(148, 163, 184, 0.14);
     --border-hover: rgba(34, 211, 238, 0.35);
     --accent-cyan: #22d3ee;
+}
+
+/* Prevent Chrome/Edge autofill from turning dark inputs white */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+input:-webkit-autofill:active,
+textarea:-webkit-autofill,
+select:-webkit-autofill {
+    -webkit-box-shadow: 0 0 0 1000px #1a2236 inset !important;
+    box-shadow: 0 0 0 1000px #1a2236 inset !important;
+    -webkit-text-fill-color: #ffffff !important;
+    caret-color: #ffffff !important;
+    transition: background-color 5000s ease-in-out 0s;
 }
 
 * {
