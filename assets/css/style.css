@@ -718,3 +718,84 @@ body {
     border-color: #fca5a5;
     color: #dc2626;
 }
+
+
+/* ==========================================================================
+   MOBILE RESPONSIVE FIXES (< 1024px & < 640px)
+   ========================================================================== */
+html,
+body {
+    max-width: 100%;
+    overflow-x: hidden;
+}
+
+main {
+    min-width: 0;
+    width: 100%;
+}
+
+.overflow-x-auto {
+    -webkit-overflow-scrolling: touch;
+}
+
+body.sidebar-open {
+    overflow: hidden;
+}
+
+@media (max-width: 1023px) {
+    #app-sidebar {
+        width: 0;
+        flex-shrink: 0;
+    }
+
+    .sidebar {
+        width: min(275px, 82vw);
+        height: calc(100vh - 64px);
+        height: calc(100dvh - 64px);
+    }
+}
+
+@media (max-width: 639px) {
+    .header {
+        padding: 0 0.75rem;
+        height: 58px;
+    }
+
+    .sidebar {
+        top: 58px;
+        height: calc(100vh - 58px);
+        height: calc(100dvh - 58px);
+    }
+
+    .sidebar-backdrop {
+        inset: 58px 0 0 0;
+    }
+
+    main {
+        padding: 1rem !important;
+    }
+
+    .metric-card {
+        padding: 1rem;
+    }
+
+    .metric-value {
+        font-size: 1.5rem;
+    }
+
+    .glass-card.p-6 {
+        padding: 1.1rem;
+    }
+
+    .btn-primary,
+    .btn-outline {
+        padding: 0.5rem 0.85rem;
+        font-size: 0.8125rem;
+    }
+
+    table th,
+    table td {
+        padding-left: 0.75rem !important;
+        padding-right: 0.75rem !important;
+    }
+}

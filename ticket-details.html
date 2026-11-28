@@ -75,8 +75,8 @@
             main.innerHTML = `
                 <div class="mb-6">
                     <a href="ticket-management.html" class="text-sm text-cyan-400 hover:text-cyan-300 mb-2 inline-block">&larr; Back to Tickets</a>
-                    <div class="flex flex-wrap items-center gap-3">
-                        <h1 class="text-2xl font-bold text-white">${CyberRiskStore.padTicketId(ticket.id)}: ${CyberRiskStore.escapeHtml(ticket.title)}</h1>
+                    <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                        <h1 class="text-xl sm:text-2xl font-bold text-white break-words">${CyberRiskStore.padTicketId(ticket.id)}: ${CyberRiskStore.escapeHtml(ticket.title)}</h1>
                         <span class="inline-flex px-2 py-0.5 rounded text-xs font-semibold severity-${CyberRiskStore.escapeHtml(ticket.severity)} border">${CyberRiskStore.escapeHtml(ticket.severity)}</span>
                         <span class="text-xs font-medium status-${CyberRiskStore.escapeHtml(ticket.status)} bg-gray-800 px-2 py-0.5 rounded">${CyberRiskStore.escapeHtml(ticket.status.replace('_', ' '))}</span>
                     </div>
@@ -98,9 +98,9 @@
 
                             <div id="commentsList" class="space-y-4 mb-6"></div>
 
-                            <form id="commentForm" class="flex gap-3">
-                                <input id="commentInput" type="text" placeholder="Type your message..." required class="flex-1 px-3 py-2 bg-[#1a2236] border border-[#1e2d40] rounded-lg text-sm text-white placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/50">
-                                <button type="submit" class="px-4 py-2 rounded-lg bg-cyan-500 text-white text-sm font-medium hover:bg-cyan-400 transition-colors">Send</button>
+                            <form id="commentForm" class="flex gap-2 sm:gap-3">
+                                <input id="commentInput" type="text" placeholder="Type your message..." required class="min-w-0 flex-1 px-3 py-2 bg-[#1a2236] border border-[#1e2d40] rounded-lg text-sm text-white placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/50">
+                                <button type="submit" class="px-4 py-2 rounded-lg bg-cyan-500 text-white text-sm font-medium hover:bg-cyan-400 transition-colors flex-shrink-0">Send</button>
                             </form>
                         </div>
                     </div>

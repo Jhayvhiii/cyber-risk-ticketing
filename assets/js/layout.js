@@ -80,7 +80,7 @@ const CyberRiskLayout = (() => {
                                 ${showDot ? '<span class="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full ring-2 ring-[#0f172a]"></span>' : ''}
                             </button>
 
-                            <div id="notifDropdown" class="hidden absolute right-0 mt-2 w-80 bg-[#0f172a] border border-slate-700/60 rounded-xl shadow-2xl z-50 overflow-hidden">
+                            <div id="notifDropdown" class="hidden fixed sm:absolute right-3 sm:right-0 top-[64px] sm:top-auto sm:mt-2 w-[calc(100vw-1.5rem)] sm:w-80 bg-[#0f172a] border border-slate-700/60 rounded-xl shadow-2xl z-50 overflow-hidden">
                                 <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between">
                                     <h3 class="text-sm font-semibold text-white">Recent Activity</h3>
                                     <span class="text-[10px] text-slate-400 uppercase tracking-wider">Live</span>
@@ -135,6 +135,17 @@ const CyberRiskLayout = (() => {
                 <div id="sidebarBackdrop" class="hidden sidebar-backdrop lg:hidden"></div>
                 <aside id="mainSidebar" class="sidebar">
                     <nav class="py-4">
+                        <!-- Mobile User Banner -->
+                        <div class="lg:hidden mx-2 mb-3 p-3 rounded-xl bg-white/5 border border-slate-700/50 flex items-center gap-3">
+                            <div class="w-9 h-9 rounded-full ${isAdmin ? 'bg-gradient-to-br from-purple-500 to-cyan-500' : 'bg-gradient-to-br from-blue-500 to-cyan-400'} flex items-center justify-center flex-shrink-0">
+                                <span class="text-xs font-bold text-white">${CyberRiskStore.escapeHtml(initials)}</span>
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <p class="text-sm font-semibold text-white truncate">${CyberRiskStore.escapeHtml(user.name)}</p>
+                                <span class="inline-flex mt-0.5 text-[10px] font-semibold px-2 py-0.5 rounded-full ${rolePillClass}">${roleLabel}</span>
+                            </div>
+                        </div>
+
                         <div class="sidebar-section">Workspace</div>
                         <a href="${base}dashboard.html" class="${cls('dashboard')}">
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -231,12 +242,15 @@ const CyberRiskLayout = (() => {
                 const closeSidebar = () => {
                     sidebar.classList.remove('open');
                     backdrop.classList.add('hidden');
+                    document.body.classList.remove('sidebar-open');
                 };
                 mobileBtn.addEventListener('click', () => {
                     const isOpen = sidebar.classList.toggle('open');
                     backdrop.classList.toggle('hidden', !isOpen);
+                    document.body.classList.toggle('sidebar-open', isOpen);
                 });
                 backdrop.addEventListener('click', closeSidebar);
+                sidebar.querySelectorAll('a').forEach(link => link.addEventListener('click', closeSidebar));
             }
         }
     }
