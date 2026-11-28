@@ -67,7 +67,11 @@ const CyberRiskLayout = (() => {
                         </a>
                     </div>
 
-                    <div class="flex items-center gap-3 sm:gap-4">
+                    <div class="flex items-center gap-2 sm:gap-3">
+                        <button id="themeToggleBtn" type="button" class="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-white/5 transition-colors" title="Switch Light / Dark Mode" aria-label="Switch Theme">
+                            ${CyberRiskTheme.getToggleIcon(CyberRiskTheme.getTheme())}
+                        </button>
+
                         <div class="relative">
                             <button id="notifBellBtn" type="button" class="relative p-2 rounded-lg text-slate-400 hover:text-white hover:bg-white/5 transition-colors" title="Recent Activity">
                                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -102,6 +106,14 @@ const CyberRiskLayout = (() => {
                     </div>
                 </header>
             `;
+
+            const themeBtn = document.getElementById('themeToggleBtn');
+            if (themeBtn) {
+                themeBtn.addEventListener('click', () => {
+                    const next = CyberRiskTheme.toggle();
+                    themeBtn.innerHTML = CyberRiskTheme.getToggleIcon(next);
+                });
+            }
 
             const bellBtn = document.getElementById('notifBellBtn');
             const dropdown = document.getElementById('notifDropdown');
